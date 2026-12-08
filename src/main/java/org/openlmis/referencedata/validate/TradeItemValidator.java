@@ -80,6 +80,11 @@ public class TradeItemValidator implements BaseValidator {
             TradeItemMessageKeys.ERROR_CLASSIFICATION_SYSTEM_REQUIRED);
         return;
       }
+      if (isBlank(classification.getClassificationId())) {
+        rejectValue(errors, CLASSIFICATIONS,
+            TradeItemMessageKeys.ERROR_CLASSIFICATION_ID_REQUIRED);
+        return;
+      }
       if (!systems.add(classification.getClassificationSystem())) {
         rejectValue(errors, CLASSIFICATIONS,
             TradeItemMessageKeys.ERROR_CLASSIFICATION_SYSTEM_DUPLICATED);

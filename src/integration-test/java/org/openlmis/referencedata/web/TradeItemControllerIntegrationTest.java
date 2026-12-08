@@ -29,6 +29,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.openlmis.referencedata.domain.RightName.ORDERABLES_MANAGE;
 import static org.openlmis.referencedata.dto.TradeItemDto.newInstance;
+import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_CLASSIFICATION_ID_REQUIRED;
 import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_CLASSIFICATION_SYSTEM_DUPLICATED;
 import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_GTIN_INVALID_CHECK_DIGIT;
 import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_GTIN_INVALID_LENGTH;
@@ -173,6 +174,21 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
         classification(SYS_1, NEW_SYS_1_ID)));
 
     checkBadRequestBody(object, ERROR_CLASSIFICATION_SYSTEM_DUPLICATED, RESOURCE_URL);
+
+    verify(tradeItemRepository, never()).save(any(TradeItem.class));
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldRejectBlankClassificationIdOnUpdate() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+    TradeItem stored = mockStoredItem();
+
+    TradeItemDto object = newInstance(generateItem(MANUFACTURER_ONE_NAME, GTIN_14));
+    object.setId(stored.getId());
+    object.setClassifications(singletonList(classification(SYS_1, " ")));
+
+    checkBadRequestBody(object, ERROR_CLASSIFICATION_ID_REQUIRED, RESOURCE_URL);
 
     verify(tradeItemRepository, never()).save(any(TradeItem.class));
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());

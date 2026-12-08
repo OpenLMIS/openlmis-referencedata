@@ -33,6 +33,7 @@ import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
 
+@SuppressWarnings("PMD.TooManyMethods")
 public class TradeItemValidatorTest {
 
   private static final String SYSTEM = "UNSPSC";
@@ -118,6 +119,36 @@ public class TradeItemValidatorTest {
 
     assertErrorMessage(errors, CLASSIFICATIONS,
         TradeItemMessageKeys.ERROR_CLASSIFICATION_SYSTEM_REQUIRED);
+  }
+
+  @Test
+  public void shouldRejectWhenClassificationIdIsNull() {
+    setClassifications(classification(SYSTEM, null));
+
+    validator.validate(tradeItemDto, errors);
+
+    assertErrorMessage(errors, CLASSIFICATIONS,
+        TradeItemMessageKeys.ERROR_CLASSIFICATION_ID_REQUIRED);
+  }
+
+  @Test
+  public void shouldRejectWhenClassificationIdIsEmpty() {
+    setClassifications(classification(SYSTEM, ""));
+
+    validator.validate(tradeItemDto, errors);
+
+    assertErrorMessage(errors, CLASSIFICATIONS,
+        TradeItemMessageKeys.ERROR_CLASSIFICATION_ID_REQUIRED);
+  }
+
+  @Test
+  public void shouldRejectWhenClassificationIdIsWhitespace() {
+    setClassifications(classification(SYSTEM, " "));
+
+    validator.validate(tradeItemDto, errors);
+
+    assertErrorMessage(errors, CLASSIFICATIONS,
+        TradeItemMessageKeys.ERROR_CLASSIFICATION_ID_REQUIRED);
   }
 
   @Test

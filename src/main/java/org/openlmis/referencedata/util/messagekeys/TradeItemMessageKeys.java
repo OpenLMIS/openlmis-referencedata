@@ -30,6 +30,8 @@ public abstract class TradeItemMessageKeys extends MessageKeys {
       join(ERROR, CLASSIFICATION_SYSTEM, REQUIRED);
   public static final String ERROR_CLASSIFICATION_SYSTEM_DUPLICATED =
       join(ERROR, CLASSIFICATION_SYSTEM, DUPLICATED);
+  public static final String ERROR_CLASSIFICATION_ID_REQUIRED =
+      join(ERROR, "classificationId", REQUIRED);
 
   public static final String ERROR_GTIN_NUMERIC =
       join(ERROR, GTIN, NUMERIC);
