@@ -23,6 +23,7 @@ import java.util.stream.StreamSupport;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import org.openlmis.referencedata.domain.Manufacturer;
 
 @Data
@@ -55,5 +56,17 @@ public class ManufacturerDto implements Manufacturer.Importer, Manufacturer.Expo
     return StreamSupport.stream(manufacturers.spliterator(), false)
         .map(ManufacturerDto::newInstance)
         .collect(Collectors.toList());
+  }
+
+  /**
+   * Trims the values, upper-cases the country code, and turns a blank address or email into
+   * null.
+   */
+  public void normalize() {
+    code = StringUtils.trim(code);
+    name = StringUtils.trim(name);
+    countryCode = StringUtils.upperCase(StringUtils.trim(countryCode));
+    address = StringUtils.trimToNull(address);
+    email = StringUtils.trimToNull(email);
   }
 }
