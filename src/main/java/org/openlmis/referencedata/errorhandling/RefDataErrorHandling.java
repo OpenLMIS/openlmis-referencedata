@@ -64,6 +64,8 @@ public class RefDataErrorHandling extends BaseHandler {
     CONSTRAINT_MAP.put("supply_line_unique_program_supervisory_node",
         SupplyLineMessageKeys.ERROR_PROGRAM_SUPERVISORY_NODE_DUPLICATED);
     CONSTRAINT_MAP.put("uk_tradeitems_gtin", TradeItemMessageKeys.ERROR_GTIN_DUPLICATED);
+    CONSTRAINT_MAP.put("unq_trade_item_classifications_system",
+        TradeItemMessageKeys.ERROR_CLASSIFICATION_SYSTEM_DUPLICATED);
     CONSTRAINT_MAP.put("unq_facility_type_code", FacilityTypeMessageKeys.ERROR_CODE_DUPLICATED);
     CONSTRAINT_MAP.put("unq_facility_type_name", FacilityTypeMessageKeys.ERROR_NAME_DUPLICATED);
     CONSTRAINT_MAP.put("unq_facility_code", FacilityMessageKeys.ERROR_CODE_MUST_BE_UNIQUE);

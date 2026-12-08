@@ -43,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
@@ -55,6 +56,7 @@ import org.openlmis.referencedata.exception.UnauthorizedException;
 import org.openlmis.referencedata.service.PageDto;
 import org.openlmis.referencedata.util.Message;
 import org.openlmis.referencedata.utils.AuditLogHelper;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
@@ -191,6 +193,29 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
     checkBadRequestBody(object, ERROR_CLASSIFICATION_ID_REQUIRED, RESOURCE_URL);
 
     verify(tradeItemRepository, never()).save(any(TradeItem.class));
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldReturnBadRequestWhenDatabaseRejectsDuplicateClassificationSystem() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+    doThrow(new DataIntegrityViolationException("",
+        new ConstraintViolationException("", null, "unq_trade_item_classifications_system")))
+        .when(tradeItemRepository).save(any(TradeItem.class));
+
+    String messageKey = restAssured
+        .given()
+        .header(HttpHeaders.AUTHORIZATION, getTokenHeader())
+        .contentType(MediaType.APPLICATION_JSON_VALUE)
+        .body(newInstance(generateItem(MANUFACTURER_ONE_NAME, GTIN_14)))
+        .when()
+        .put(RESOURCE_URL)
+        .then()
+        .statusCode(400)
+        .extract()
+        .path(MESSAGE_KEY);
+
+    assertEquals(ERROR_CLASSIFICATION_SYSTEM_DUPLICATED, messageKey);
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
