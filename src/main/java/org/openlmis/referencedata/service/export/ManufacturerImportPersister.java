@@ -46,9 +46,10 @@ import org.springframework.validation.FieldError;
 
 /**
  * Imports manufacturer.csv. A row whose code matches a stored manufacturer, ignoring case,
- * updates it; any other row creates one. Every row is validated as the API validates it, and
- * the file is rejected as a whole before anything is saved, so a bad row never leaves part of
- * the file imported.
+ * updates it; any other row creates one. Every row is validated as the API validates it before
+ * anything is saved, so a row that fails validation rejects the whole file. Rows are then saved
+ * in batches, each in its own transaction: a database error in a later batch, such as a
+ * concurrent insert of the same code, leaves the earlier batches saved.
  */
 @Service(ManufacturerImportPersister.MANUFACTURER_FILE_NAME)
 public class ManufacturerImportPersister

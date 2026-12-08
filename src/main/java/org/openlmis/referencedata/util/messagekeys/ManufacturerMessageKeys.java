@@ -24,7 +24,6 @@ public abstract class ManufacturerMessageKeys extends MessageKeys {
   private static final String IMPORT = "import";
 
   public static final String ERROR_NULL = join(ERROR, NULL);
-  public static final String ERROR_NOT_FOUND = join(ERROR, NOT_FOUND);
   public static final String ERROR_NOT_FOUND_WITH_ID = join(ERROR, NOT_FOUND, WITH, ID);
   public static final String ERROR_CODE_REQUIRED = join(ERROR, CODE, REQUIRED);
   public static final String ERROR_CODE_DUPLICATED = join(ERROR, CODE, DUPLICATED);
