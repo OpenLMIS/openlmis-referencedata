@@ -16,27 +16,36 @@
 package org.openlmis.referencedata.repository;
 
 import static java.util.Arrays.asList;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.emptyIterable;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.iterableWithSize;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
 
+import java.util.ArrayList;
 import java.util.Optional;
 import java.util.UUID;
 import javax.persistence.EntityManager;
 import org.junit.Test;
 import org.openlmis.referencedata.domain.Gtin;
 import org.openlmis.referencedata.domain.TradeItem;
+import org.openlmis.referencedata.domain.TradeItemClassification;
+import org.openlmis.referencedata.dto.TradeItemClassificationDto;
+import org.openlmis.referencedata.dto.TradeItemDto;
 import org.openlmis.referencedata.testbuilder.TradeItemDataBuilder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.repository.CrudRepository;
 
+@SuppressWarnings("PMD.TooManyMethods")
 public class TradeItemRepositoryIntegrationTest extends
     BaseCrudRepositoryIntegrationTest<TradeItem> {
 
@@ -45,6 +54,8 @@ public class TradeItemRepositoryIntegrationTest extends
   private static final String PADDED_GTIN_13 = "05901234123457";
   private static final String GTIN_14 = "05890123456786";
   private static final String LEGACY_GTIN = "123456789";
+  private static final String CLASS_SYS_1 = "classSys1";
+  private static final String NEW_CLASS_ID = "MDV9";
 
   private TradeItem tradeItem1;
   private TradeItem tradeItem2;
@@ -111,9 +122,11 @@ public class TradeItemRepositoryIntegrationTest extends
 
   @Test(expected = DataIntegrityViolationException.class)
   public void shouldNotAllowSameClassificationSystemForTradeItem() {
-    TradeItem tradeItem = generateInstance();
-    tradeItem.assignCommodityType("cxxx", "bb");
-    tradeItem.assignCommodityType("cxxx", "bb2");
+    TradeItemDto importer = new TradeItemDto();
+    importer.setManufacturerOfTradeItem("advil");
+    importer.setClassifications(asList(classificationDto("cxxx", "bb"),
+        classificationDto("cxxx", "bb2")));
+    TradeItem tradeItem = TradeItem.newInstance(importer);
 
     repository.save(tradeItem);
 
@@ -198,6 +211,96 @@ public class TradeItemRepositoryIntegrationTest extends
     repository.saveAndFlush(tradeItem);
 
     assertFalse(repository.findByGtin(PADDED_GTIN_13).isPresent());
+  }
+
+  @Test
+  public void shouldUpdateClassificationInPlaceForSameSystem() {
+    TradeItem tradeItem = saveAndReload(generateInstance());
+    final UUID rowId = classification(tradeItem, CLASS_SYS_1).getId();
+
+    tradeItem.assignCommodityType(CLASS_SYS_1, NEW_CLASS_ID);
+    TradeItem result = saveAndReload(tradeItem);
+
+    assertThat(result.getClassifications(), hasSize(2));
+    assertEquals(NEW_CLASS_ID, classification(result, CLASS_SYS_1).getClassificationId());
+    assertEquals(rowId, classification(result, CLASS_SYS_1).getId());
+  }
+
+  @Test
+  public void shouldUpdateFromImporterInPlace() {
+    TradeItem tradeItem = saveAndReload(generateInstance());
+    final UUID rowId = classification(tradeItem, CLASS_SYS_1).getId();
+
+    tradeItem.updateFrom(importer(classificationDto(CLASS_SYS_1, NEW_CLASS_ID),
+        classificationDto("classSys3", "MDV3")));
+    TradeItem result = saveAndReload(tradeItem);
+
+    assertThat(result.getClassifications(), hasSize(2));
+    assertEquals(NEW_CLASS_ID, classification(result, CLASS_SYS_1).getClassificationId());
+    assertEquals(rowId, classification(result, CLASS_SYS_1).getId());
+    assertEquals("MDV3", classification(result, "classSys3").getClassificationId());
+    assertNull(classification(result, "classSys2"));
+    assertEquals(2, countClassificationRows(result.getId()));
+  }
+
+  @Test
+  public void shouldRemoveAllClassificationsOnEmptyList() {
+    TradeItem tradeItem = saveAndReload(generateInstance());
+
+    tradeItem.updateFrom(importer());
+    TradeItem result = saveAndReload(tradeItem);
+
+    assertThat(result.getClassifications(), is(empty()));
+    assertEquals(0, countClassificationRows(result.getId()));
+  }
+
+  @Test
+  public void shouldKeepClassificationsOnNullList() {
+    TradeItem tradeItem = saveAndReload(generateInstance());
+    TradeItemDto importer = importer();
+    importer.setClassifications(null);
+
+    tradeItem.updateFrom(importer);
+    TradeItem result = saveAndReload(tradeItem);
+
+    assertThat(result.getClassifications(), hasSize(2));
+    assertEquals("MDV1", classification(result, CLASS_SYS_1).getClassificationId());
+    assertEquals("MDV2", classification(result, "classSys2").getClassificationId());
+  }
+
+  private TradeItemDto importer(TradeItemClassificationDto... classifications) {
+    TradeItemDto importer = new TradeItemDto();
+    importer.setManufacturerOfTradeItem("advil");
+    importer.setClassifications(new ArrayList<>(asList(classifications)));
+    return importer;
+  }
+
+  private TradeItemClassificationDto classificationDto(String system, String id) {
+    TradeItemClassificationDto classification = new TradeItemClassificationDto();
+    classification.setClassificationSystem(system);
+    classification.setClassificationId(id);
+    return classification;
+  }
+
+  private long countClassificationRows(UUID tradeItemId) {
+    return ((Number) entityManager
+        .createNativeQuery("SELECT count(*) FROM referencedata.trade_item_classifications"
+            + " WHERE tradeitemid = ?1")
+        .setParameter(1, tradeItemId)
+        .getSingleResult()).longValue();
+  }
+
+  private TradeItem saveAndReload(TradeItem tradeItem) {
+    repository.saveAndFlush(tradeItem);
+    entityManager.clear();
+    return repository.findById(tradeItem.getId()).orElseThrow(IllegalStateException::new);
+  }
+
+  private TradeItemClassification classification(TradeItem tradeItem, String system) {
+    return tradeItem.getClassifications().stream()
+        .filter(c -> system.equals(c.getClassificationSystem()))
+        .findFirst()
+        .orElse(null);
   }
 
   private void setUpTradeItemsWithClassifications() {
