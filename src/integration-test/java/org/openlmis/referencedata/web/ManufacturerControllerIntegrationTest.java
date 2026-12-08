@@ -30,6 +30,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
@@ -41,6 +42,7 @@ import org.openlmis.referencedata.testbuilder.ManufacturerDataBuilder;
 import org.openlmis.referencedata.util.Pagination;
 import org.openlmis.referencedata.util.messagekeys.ManufacturerMessageKeys;
 import org.openlmis.referencedata.utils.AuditLogHelper;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
@@ -130,6 +132,18 @@ public class ManufacturerControllerIntegrationTest extends BaseWebIntegrationTes
 
     assertThat(messageKey, equalTo(ManufacturerMessageKeys.ERROR_COUNTRY_CODE_INVALID));
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldReturnDuplicatedCodeMessageWhenCodeIndexIsViolated() {
+    assertCreateRejectedByIndex("unq_manufacturer_code",
+        ManufacturerMessageKeys.ERROR_CODE_DUPLICATED);
+  }
+
+  @Test
+  public void shouldReturnDuplicatedNameMessageWhenNameIndexIsViolated() {
+    assertCreateRejectedByIndex("unq_manufacturer_name",
+        ManufacturerMessageKeys.ERROR_NAME_DUPLICATED);
   }
 
   @Test
@@ -338,6 +352,28 @@ public class ManufacturerControllerIntegrationTest extends BaseWebIntegrationTes
 
     AuditLogHelper.ok(restAssured, getTokenHeader(), RESOURCE_URL);
 
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  private void assertCreateRejectedByIndex(String constraintName, String expectedMessageKey) {
+    mockUserHasRight(MANUFACTURERS_MANAGE);
+    given(manufacturerRepository.save(any(Manufacturer.class)))
+        .willThrow(new DataIntegrityViolationException("",
+            new ConstraintViolationException("", null, constraintName)));
+
+    String messageKey = restAssured
+        .given()
+        .header(HttpHeaders.AUTHORIZATION, getTokenHeader())
+        .contentType(MediaType.APPLICATION_JSON_VALUE)
+        .body(manufacturerDto)
+        .when()
+        .post(RESOURCE_URL)
+        .then()
+        .statusCode(400)
+        .extract()
+        .path(MESSAGE_KEY);
+
+    assertThat(messageKey, equalTo(expectedMessageKey));
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
