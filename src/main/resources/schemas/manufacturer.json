@@ -1,0 +1,47 @@
+{
+  "type": "object",
+  "$schema": "http://json-schema.org/draft-04/schema",
+  "title": "Manufacturer",
+  "description": "A single manufacturer",
+  "properties": {
+    "id": {
+      "type": "string",
+      "title": "id"
+    },
+    "code": {
+      "type": "string",
+      "title": "code"
+    },
+    "name": {
+      "type": "string",
+      "title": "name",
+      "maxLength": 255
+    },
+    "countryCode": {
+      "type": "string",
+      "title": "countryCode",
+      "description": "ISO 3166-1 alpha-2 code"
+    },
+    "active": {
+      "type": ["null", "boolean"],
+      "title": "active"
+    },
+    "address": {
+      "type": ["null", "string"],
+      "title": "address"
+    },
+    "email": {
+      "type": ["null", "string"],
+      "title": "email"
+    },
+    "extraData": {
+      "type": ["null", "object"],
+      "title": "extraData"
+    }
+  },
+  "required": [
+    "code",
+    "name",
+    "countryCode"
+  ]
+}

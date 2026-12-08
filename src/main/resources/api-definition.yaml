@@ -248,6 +248,10 @@ schemas:
 
   - lotDto: !include schemas/lotDto.json
 
+  - manufacturer: !include schemas/manufacturer.json
+
+  - manufacturerPage: !include schemas/manufacturerPage.json
+
   - lotArray: |
       {
           "type": "array",
@@ -3724,6 +3728,136 @@ resourceTypes:
       /{id}/auditLog:
           type: instanceAuditLog
       /search:
+  /manufacturers:
+      displayName: Manufacturer
+      get:
+          is: [ secured, paginated ]
+          description: >
+              Finds manufacturers matching every given parameter, ordered by name ignoring case.
+          queryParameters:
+              id:
+                  displayName: id
+                  description: The UUID of a manufacturer.
+                  type: string
+                  required: false
+                  repeat: true
+              code:
+                  displayName: code
+                  description: The whole code, ignoring case.
+                  type: string
+                  required: false
+                  repeat: false
+              name:
+                  displayName: name
+                  description: Any part of the name, ignoring case.
+                  type: string
+                  required: false
+                  repeat: false
+              countryCode:
+                  displayName: countryCode
+                  description: The ISO 3166-1 alpha-2 country code, ignoring case.
+                  type: string
+                  required: false
+                  repeat: false
+              active:
+                  displayName: active
+                  type: boolean
+                  required: false
+                  repeat: false
+          responses:
+              "200":
+                  headers:
+                    Keep-Alive:
+                  body:
+                    application/json:
+                      schema: manufacturerPage
+              401:
+                  headers:
+                    Keep-Alive:
+                  body:
+                    application/json:
+      post:
+          is: [ secured ]
+          description: Creates a manufacturer. Requires MANUFACTURERS_MANAGE.
+          body:
+              application/json:
+                schema: manufacturer
+          responses:
+              "201":
+                  headers:
+                    Keep-Alive:
+                  body:
+                    application/json:
+                      schema: manufacturer
+              "400":
+                  body:
+                    application/json:
+                      schema: localizedErrorResponse
+              "403":
+                  headers:
+                    Keep-Alive:
+                  body:
+                    application/json:
+                      schema: localizedErrorResponse
+      /{id}:
+          uriParameters:
+              id:
+                  displayName: id
+                  type: string
+                  required: true
+                  repeat: false
+          get:
+              is: [ secured ]
+              description: Gets a manufacturer.
+              responses:
+                  "200":
+                      headers:
+                        Keep-Alive:
+                      body:
+                        application/json:
+                          schema: manufacturer
+                  401:
+                      headers:
+                        Keep-Alive:
+                      body:
+                        application/json:
+                  "404":
+                      headers:
+                        Keep-Alive:
+                      body:
+                        application/json:
+                          schema: localizedErrorResponse
+          put:
+              is: [ secured ]
+              description: Updates a manufacturer. Requires MANUFACTURERS_MANAGE.
+              body:
+                  application/json:
+                    schema: manufacturer
+              responses:
+                  "200":
+                      headers:
+                        Keep-Alive:
+                      body:
+                        application/json:
+                          schema: manufacturer
+                  "400":
+                      body:
+                        application/json:
+                          schema: localizedErrorResponse
+                  "403":
+                      headers:
+                        Keep-Alive:
+                      body:
+                        application/json:
+                          schema: localizedErrorResponse
+                  "404":
+                      headers:
+                        Keep-Alive:
+                      body:
+                        application/json:
+                          schema: localizedErrorResponse
+      /{id}/auditLog:
+          type: instanceAuditLog
   /idealStockAmounts:
       displayName: Ideal Stock Amounts
       get:
