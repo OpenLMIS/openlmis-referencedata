@@ -20,6 +20,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -32,6 +33,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.contrib.java.lang.system.EnvironmentVariables;
 import org.junit.runner.RunWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
@@ -80,5 +82,23 @@ public class DataImportServiceTest {
     // Then
     assertNotNull(result);
     assertEquals(1, result.size());
+  }
+
+  @Test
+  public void shouldImportManufacturersBeforeTradeItems() throws InterruptedException {
+    fileMap.clear();
+    fileMap.put(TradeItemImportPersister.TRADE_ITEM_FILE_NAME, mock(InputStream.class));
+    fileMap.put(ManufacturerImportPersister.MANUFACTURER_FILE_NAME, mock(InputStream.class));
+    when(fileHelper.convertMultipartFileToZipFileMap(any(MultipartFile.class))).thenReturn(fileMap);
+    when(beanFactory.getBean(anyString(), eq(DataImportPersister.class)))
+        .thenReturn(dataImportPersister);
+
+    dataImportService.importData(mock(MultipartFile.class), profiler);
+
+    InOrder inOrder = inOrder(beanFactory);
+    inOrder.verify(beanFactory)
+        .getBean(ManufacturerImportPersister.MANUFACTURER_FILE_NAME, DataImportPersister.class);
+    inOrder.verify(beanFactory)
+        .getBean(TradeItemImportPersister.TRADE_ITEM_FILE_NAME, DataImportPersister.class);
   }
 }

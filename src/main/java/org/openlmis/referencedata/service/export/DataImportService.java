@@ -43,6 +43,7 @@ public class DataImportService {
           SupportedProgramImportPersister.SUPPORTED_PROGRAM_FILE_NAME,
           OrderableImportPersister.ORDERABLE_FILE_NAME,
           ProgramOrderableImportPersister.PROGRAM_ORDERABLE_FILE_NAME,
+          ManufacturerImportPersister.MANUFACTURER_FILE_NAME,
           TradeItemImportPersister.TRADE_ITEM_FILE_NAME,
           GeographicZonesImportPersister.GEOGRAPHIC_ZONE_FILE_NAME,
           UserImportPersister.USER_FILE_NAME,
