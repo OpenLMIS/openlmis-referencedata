@@ -172,6 +172,26 @@ Currently, all the products are generally approved at all the facility types. In
 could add more differentiation by types of facilities in
 * referencedata.facility_type_approved_products.csv.
 
+## Manufacturers
+
+Defined in
+* referencedata.manufacturers.csv
+
+One active manufacturer for each `manufactureroftradeitem` value in
+referencedata.trade_items.csv; the names match it exactly, `sanofi` included.
+
+| Name (code)                                         | Country |
+|-----------------------------------------------------|---------|
+| Acme (ACME)                                         | US      |
+| BOC Sciences (BOC_SCIENCES)                         | US      |
+| Dastech International (DASTECH_INTERNATIONAL)       | US      |
+| GlaxoSmithKline (GLAXOSMITHKLINE)                   | GB      |
+| Intervax Ltd (INTERVAX_LTD)                         | CA      |
+| Merck (MERCK)                                       | US      |
+| sanofi (SANOFI)                                     | FR      |
+| Scandinavian Formulas (SCANDINAVIAN_FORMULAS)       | US      |
+| Serum Institute of India (SERUM_INSTITUTE_OF_INDIA) | IN      |
+
 ## Requisition Groups and Schedules
 
 Defined in

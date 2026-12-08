@@ -107,6 +107,9 @@ public class TestDataInitializer implements CommandLineRunner {
   @Value(value = DEMO_DATA_PATH + "referencedata.supported_programs.csv")
   private Resource supportedProgramsResource;
 
+  @Value(value = DEMO_DATA_PATH + "referencedata.manufacturers.csv")
+  private Resource manufacturersResource;
+
   @Value(value = DEMO_DATA_PATH + "referencedata.trade_items.csv")
   private Resource tradeItemsResource;
 
@@ -186,6 +189,7 @@ public class TestDataInitializer implements CommandLineRunner {
     loader.insertToDbFromCsv("referencedata.requisition_group_members",
         requisitionGroupMembersResource);
     loader.insertToDbFromCsv("referencedata.supported_programs", supportedProgramsResource);
+    loader.insertToDbFromCsv("referencedata.manufacturers", manufacturersResource);
     loader.insertToDbFromCsv("referencedata.trade_items", tradeItemsResource);
     loader.insertToDbFromCsv("referencedata.trade_item_classifications",
         tradeItemClassificationsResource);

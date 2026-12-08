@@ -1,6 +1,9 @@
 15.7.2-SNAPSHOT (WIP)
 ==================
 
+New functionality:
+* [OLMIS-8430](https://openlmis.atlassian.net/browse/OLMIS-8430): Added manufacturers: the `referencedata.manufacturers` table, `/api/manufacturers` (search, create, read, update and audit log; manufacturers are never deleted) and the `MANUFACTURERS_MANAGE` right, granted to the demo administrator role. A manufacturer has a code and a name, each unique ignoring case, an ISO 3166-1 alpha-2 country code (`ZZ`, "unknown", is refused on create), an optional address and email, and `extraData`. `manufacturer.csv` joins data import and export; an import updates rows matched by code ignoring case and saves nothing if any row is invalid. Demo data has one manufacturer for each manufacturer name used by the demo trade items.
+
 Improvements:
 * [OLMIS-8414](https://openlmis.atlassian.net/browse/OLMIS-8414): The right-based user lookups (GET `/api/users/rightSearch` and GET `/api/supervisoryNodes/{id}/supervisingUsers`) return active users only. A disabled user who kept role assignments is no longer picked as an approver, fulfiller or supervisor, so other services stop addressing notifications to them.
 
