@@ -55,6 +55,7 @@ public class TradeItemRepositoryIntegrationTest extends
   private static final String GTIN_14 = "05890123456786";
   private static final String LEGACY_GTIN = "123456789";
   private static final String CLASS_SYS_1 = "classSys1";
+  private static final String CLASS_ID_1 = "MDV1";
   private static final String NEW_CLASS_ID = "MDV9";
 
   private TradeItem tradeItem1;
@@ -78,7 +79,7 @@ public class TradeItemRepositoryIntegrationTest extends
         .withManufacturerOfTradeItem("advil")
         .buildAsNew();
 
-    tradeItem.assignCommodityType("classSys1", "MDV1");
+    tradeItem.assignCommodityType("classSys1", CLASS_ID_1);
     tradeItem.assignCommodityType("classSys2", "MDV2");
 
     return tradeItem;
@@ -264,8 +265,23 @@ public class TradeItemRepositoryIntegrationTest extends
     TradeItem result = saveAndReload(tradeItem);
 
     assertThat(result.getClassifications(), hasSize(2));
-    assertEquals("MDV1", classification(result, CLASS_SYS_1).getClassificationId());
+    assertEquals(CLASS_ID_1, classification(result, CLASS_SYS_1).getClassificationId());
     assertEquals("MDV2", classification(result, "classSys2").getClassificationId());
+  }
+
+  @Test
+  public void shouldCreateWithGivenIdWhenNotStored() {
+    UUID id = UUID.randomUUID();
+    TradeItemDto importer = importer(classificationDto(CLASS_SYS_1, CLASS_ID_1));
+    importer.setId(id);
+
+    repository.saveAndFlush(TradeItem.newInstance(importer));
+    entityManager.clear();
+
+    TradeItem result = repository.findById(id).orElse(null);
+    assertNotNull(result);
+    assertEquals(CLASS_ID_1, classification(result, CLASS_SYS_1).getClassificationId());
+    assertEquals(1, countClassificationRows(id));
   }
 
   private TradeItemDto importer(TradeItemClassificationDto... classifications) {

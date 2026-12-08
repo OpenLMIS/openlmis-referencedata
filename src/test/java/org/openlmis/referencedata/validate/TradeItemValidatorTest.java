@@ -120,6 +120,16 @@ public class TradeItemValidatorTest {
         TradeItemMessageKeys.ERROR_CLASSIFICATION_SYSTEM_REQUIRED);
   }
 
+  @Test
+  public void shouldRejectWhenClassificationIsNull() {
+    setClassifications((TradeItemClassificationDto) null);
+
+    validator.validate(tradeItemDto, errors);
+
+    assertErrorMessage(errors, CLASSIFICATIONS,
+        TradeItemMessageKeys.ERROR_CLASSIFICATION_SYSTEM_REQUIRED);
+  }
+
   private void setClassifications(TradeItemClassificationDto... classifications) {
     tradeItemDto.setClassifications(new ArrayList<>(Arrays.asList(classifications)));
   }
