@@ -43,6 +43,7 @@ import org.openlmis.referencedata.domain.FacilityTypeApprovedProduct;
 import org.openlmis.referencedata.domain.GeographicLevel;
 import org.openlmis.referencedata.domain.GeographicZone;
 import org.openlmis.referencedata.domain.Lot;
+import org.openlmis.referencedata.domain.Manufacturer;
 import org.openlmis.referencedata.domain.Orderable;
 import org.openlmis.referencedata.domain.OrderableDisplayCategory;
 import org.openlmis.referencedata.domain.ProcessingPeriod;
@@ -366,6 +367,15 @@ public class AuditLogInitializerIntegrationTest {
     addSupplyPartner(supplyPartnerId);
 
     executeTest(supplyPartnerId, SupplyPartner.class);
+  }
+
+  @Test
+  public void shouldCreateSnapshotsForManufacturer() {
+    //given
+    UUID manufacturerId = UUID.randomUUID();
+    addManufacturer(manufacturerId);
+
+    executeTest(manufacturerId, Manufacturer.class);
   }
 
   private void executeTest(Object id, Class clazz) {
@@ -772,6 +782,17 @@ public class AuditLogInitializerIntegrationTest {
         .setParameter(1, id)
         .setParameter(2, "abc") // name
         .setParameter(3, "ABC") // code
+        .executeUpdate();
+  }
+
+  private void addManufacturer(UUID id) {
+    entityManager.flush();
+    entityManager
+        .createNativeQuery(SqlInsert.INSERT_MANUFACTURER_SQL)
+        .setParameter(1, id)
+        .setParameter(2, "MERCK") // code
+        .setParameter(3, "Merck") // name
+        .setParameter(4, "US") // country code
         .executeUpdate();
   }
 }
