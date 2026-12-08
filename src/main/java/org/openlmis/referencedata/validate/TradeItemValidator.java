@@ -15,6 +15,12 @@
 
 package org.openlmis.referencedata.validate;
 
+import static org.apache.commons.lang3.StringUtils.isBlank;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import org.openlmis.referencedata.dto.TradeItemClassificationDto;
 import org.openlmis.referencedata.dto.TradeItemDto;
 import org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys;
 import org.springframework.stereotype.Component;
@@ -27,6 +33,9 @@ import org.springframework.validation.Validator;
  */
 @Component
 public class TradeItemValidator implements BaseValidator {
+
+  static final String MANUFACTURER_OF_TRADE_ITEM = "manufacturerOfTradeItem";
+  static final String CLASSIFICATIONS = "classifications";
 
   /**
    * Checks if the given class definition is supported.
@@ -52,7 +61,30 @@ public class TradeItemValidator implements BaseValidator {
   public void validate(Object target, Errors errors) {
     verifyArguments(target, errors, TradeItemMessageKeys.ERROR_NULL);
 
-    rejectIfEmptyOrWhitespace(errors, "manufacturerOfTradeItem",
+    rejectIfEmptyOrWhitespace(errors, MANUFACTURER_OF_TRADE_ITEM,
         TradeItemMessageKeys.ERROR_MANUFACTURER_REQUIRED);
+
+    List<TradeItemClassificationDto> classifications =
+        ((TradeItemDto) target).getClassifications();
+    if (classifications != null) {
+      validateClassifications(errors, classifications);
+    }
+  }
+
+  private void validateClassifications(Errors errors,
+      List<TradeItemClassificationDto> classifications) {
+    Set<String> systems = new HashSet<>();
+    for (TradeItemClassificationDto classification : classifications) {
+      if (classification == null || isBlank(classification.getClassificationSystem())) {
+        rejectValue(errors, CLASSIFICATIONS,
+            TradeItemMessageKeys.ERROR_CLASSIFICATION_SYSTEM_REQUIRED);
+        return;
+      }
+      if (!systems.add(classification.getClassificationSystem())) {
+        rejectValue(errors, CLASSIFICATIONS,
+            TradeItemMessageKeys.ERROR_CLASSIFICATION_SYSTEM_DUPLICATED);
+        return;
+      }
+    }
   }
 }
