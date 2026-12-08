@@ -17,7 +17,10 @@ package org.openlmis.referencedata.domain;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import javax.persistence.CascadeType;
 import javax.persistence.Column;
 import javax.persistence.ColumnResult;
@@ -87,7 +90,7 @@ public final class TradeItem extends BaseEntity {
   @Setter
   private String manufacturerOfTradeItem;
 
-  @OneToMany(mappedBy = "tradeItem", cascade = CascadeType.ALL)
+  @OneToMany(mappedBy = "tradeItem", cascade = CascadeType.ALL, orphanRemoval = true)
   @Getter
   @DiffIgnore
   private List<TradeItemClassification> classifications;
@@ -135,23 +138,46 @@ public final class TradeItem extends BaseEntity {
    * @param classificationId the id of the classification system.
    */
   public void assignCommodityType(String classificationSystem, String classificationId) {
-    TradeItemClassification existingClassification = findClassificationById(classificationId);
+    TradeItemClassification existingClassification =
+        findClassificationBySystem(classificationSystem);
 
     if (existingClassification == null) {
       classifications.add(new TradeItemClassification(this, classificationSystem,
           classificationId));
     } else {
-      existingClassification.setClassificationSystem(classificationSystem);
+      existingClassification.setClassificationId(classificationId);
     }
   }
 
-  TradeItemClassification findClassificationById(String classificationId) {
+  TradeItemClassification findClassificationBySystem(String classificationSystem) {
     for (TradeItemClassification classification : classifications) {
-      if (classificationId.equals(classification.getClassificationId())) {
+      if (Objects.equals(classificationSystem, classification.getClassificationSystem())) {
         return classification;
       }
     }
     return null;
+  }
+
+  /**
+   * Updates this trade item in place from a full representation. A null GTIN clears it. A null
+   * classification list leaves the classifications unchanged; otherwise they are matched by
+   * classification system: a matching one is updated, a new system is added and a system missing
+   * from the list is removed. The list itself is never replaced, so orphan removal can track it.
+   *
+   * @param importer instance of {@link Importer}
+   */
+  public void updateFrom(Importer importer) {
+    manufacturerOfTradeItem = importer.getManufacturerOfTradeItem();
+    gtin = importer.getGtin() == null ? null : new Gtin(importer.getGtin());
+
+    if (importer.getClassifications() != null) {
+      Set<String> systems = importer.getClassifications().stream()
+          .map(TradeItemClassificationDto::getClassificationSystem)
+          .collect(Collectors.toSet());
+      classifications.removeIf(c -> !systems.contains(c.getClassificationSystem()));
+      importer.getClassifications().forEach(c ->
+          assignCommodityType(c.getClassificationSystem(), c.getClassificationId()));
+    }
   }
 
   /** Creates new instance based on data from {@link Importer}.
