@@ -24,6 +24,7 @@ import org.openlmis.referencedata.repository.custom.TradeItemRepositoryCustom;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -60,5 +61,21 @@ public interface TradeItemRepository
    */
   @Query("SELECT t FROM TradeItem t WHERE t.gtin.gtin = :gtin")
   Optional<TradeItem> findByGtin(@Param("gtin") String gtin);
+
+  /**
+   * Copies the manufacturer's name into the text of the trade items linked to it. Rows that
+   * already carry the name are left alone. The bulk update bypasses the persistence context and
+   * the audit log.
+   *
+   * @param manufacturerId the manufacturer's id
+   * @param name           the manufacturer's current name
+   * @return the number of trade items changed
+   */
+  @Modifying
+  @Query("UPDATE TradeItem t SET t.manufacturerOfTradeItem = :name"
+      + " WHERE t.manufacturer.id = :manufacturerId"
+      + " AND (t.manufacturerOfTradeItem IS NULL OR t.manufacturerOfTradeItem <> :name)")
+  int updateManufacturerName(@Param("manufacturerId") UUID manufacturerId,
+      @Param("name") String name);
 
 }

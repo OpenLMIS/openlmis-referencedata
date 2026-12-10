@@ -55,6 +55,7 @@ public class ManufacturerControllerIntegrationTest extends BaseWebIntegrationTes
   private static final String ID_URL = RESOURCE_URL + "/{id}";
   private static final String ID = "id";
   private static final String UNKNOWN_COUNTRY = "ZZ";
+  private static final String NEW_NAME = "Merck & Co.";
 
   private Manufacturer manufacturer;
   private ManufacturerDto manufacturerDto;
@@ -151,14 +152,27 @@ public class ManufacturerControllerIntegrationTest extends BaseWebIntegrationTes
     mockUserHasRight(MANUFACTURERS_MANAGE);
     given(manufacturerRepository.findById(manufacturer.getId()))
         .willReturn(Optional.of(manufacturer));
-    manufacturerDto.setName("Merck & Co.");
+    manufacturerDto.setName(NEW_NAME);
     manufacturerDto.setId(UUID.randomUUID());
 
     ManufacturerDto response = putManufacturer(manufacturer.getId(), 200)
         .extract().as(ManufacturerDto.class);
 
     assertEquals(manufacturer.getId(), response.getId());
-    assertEquals("Merck & Co.", response.getName());
+    assertEquals(NEW_NAME, response.getName());
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldRenameLinkedTradeItemsOnUpdate() {
+    mockUserHasRight(MANUFACTURERS_MANAGE);
+    given(manufacturerRepository.findById(manufacturer.getId()))
+        .willReturn(Optional.of(manufacturer));
+    manufacturerDto.setName(NEW_NAME);
+
+    putManufacturer(manufacturer.getId(), 200);
+
+    verify(tradeItemRepository).updateManufacturerName(manufacturer.getId(), NEW_NAME);
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
@@ -169,7 +183,7 @@ public class ManufacturerControllerIntegrationTest extends BaseWebIntegrationTes
     given(manufacturerRepository.findById(manufacturer.getId()))
         .willReturn(Optional.of(manufacturer));
     manufacturerDto.setCountryCode(UNKNOWN_COUNTRY);
-    manufacturerDto.setName("Merck & Co.");
+    manufacturerDto.setName(NEW_NAME);
 
     ManufacturerDto response = putManufacturer(manufacturer.getId(), 200)
         .extract().as(ManufacturerDto.class);

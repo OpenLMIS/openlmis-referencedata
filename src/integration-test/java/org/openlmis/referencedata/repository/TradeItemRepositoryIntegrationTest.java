@@ -64,6 +64,7 @@ public class TradeItemRepositoryIntegrationTest extends
   private static final String CLASS_SYS_1 = "classSys1";
   private static final String CLASS_ID_1 = "MDV1";
   private static final String CID_1 = "CID1";
+  private static final String NEW_MERCK_NAME = "Merck & Co.";
   private static final String NEW_CLASS_ID = "MDV9";
 
   private TradeItem tradeItem1;
@@ -332,6 +333,29 @@ public class TradeItemRepositoryIntegrationTest extends
   }
 
   @Test
+  public void shouldUpdateManufacturerNameOnLinkedTradeItems() {
+    final Manufacturer merck = persistManufacturer();
+    final Manufacturer other = persistManufacturer();
+    TradeItem first = generateInstance();
+    first.assignManufacturer(merck);
+    TradeItem second = generateInstance();
+    second.assignManufacturer(merck);
+    TradeItem third = generateInstance();
+    third.assignManufacturer(other);
+    repository.saveAll(asList(first, second, third));
+    repository.flush();
+
+    int updated = repository.updateManufacturerName(merck.getId(), NEW_MERCK_NAME);
+    entityManager.clear();
+
+    assertEquals(2, updated);
+    assertEquals(NEW_MERCK_NAME, reload(first).getManufacturerOfTradeItem());
+    assertEquals(NEW_MERCK_NAME, reload(second).getManufacturerOfTradeItem());
+    assertEquals(other.getName(), reload(third).getManufacturerOfTradeItem());
+    assertEquals(0, repository.updateManufacturerName(merck.getId(), NEW_MERCK_NAME));
+  }
+
+  @Test
   public void shouldCreateWithGivenIdWhenNotStored() {
     UUID id = UUID.randomUUID();
     TradeItemDto importer = importer(classificationDto(CLASS_SYS_1, CLASS_ID_1));
@@ -366,6 +390,10 @@ public class TradeItemRepositoryIntegrationTest extends
             + " WHERE tradeitemid = ?1")
         .setParameter(1, tradeItemId)
         .getSingleResult()).longValue();
+  }
+
+  private TradeItem reload(TradeItem tradeItem) {
+    return repository.findById(tradeItem.getId()).orElseThrow(IllegalStateException::new);
   }
 
   private TradeItem saveAndReload(TradeItem tradeItem) {
