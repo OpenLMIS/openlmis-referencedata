@@ -42,21 +42,11 @@ public interface ManufacturerRepository extends JpaRepository<Manufacturer, UUID
       + " WHERE UPPER(TRIM(m.name)) = UPPER(TRIM(:name)) AND m.id <> :id")
   boolean existsByTrimmedNameAndIdIsNot(@Param("name") String name, @Param("id") UUID id);
 
-  @Query(value = "SELECT\n"
-      + "    m.*\n"
-      + "FROM\n"
-      + "    referencedata.manufacturers m\n"
-      + "WHERE\n"
-      + "    id NOT IN (\n"
-      + "        SELECT\n"
-      + "            id\n"
-      + "        FROM\n"
-      + "            referencedata.manufacturers m\n"
-      + "            INNER JOIN referencedata.jv_global_id g "
-      + "ON CAST(m.id AS varchar) = SUBSTRING(g.local_id, 2, 36)\n"
-      + "            INNER JOIN referencedata.jv_snapshot s  ON g.global_id_pk = s.global_id_fk\n"
-      + "    )\n"
-      + " ",
+  @Query(value = "SELECT m.* FROM referencedata.manufacturers m WHERE id NOT IN ("
+      + "SELECT id FROM referencedata.manufacturers m"
+      + " INNER JOIN referencedata.jv_global_id g"
+      + " ON CAST(m.id AS varchar) = SUBSTRING(g.local_id, 2, 36)"
+      + " INNER JOIN referencedata.jv_snapshot s ON g.global_id_pk = s.global_id_fk)",
       nativeQuery = true)
   Page<Manufacturer> findAllWithoutSnapshots(Pageable pageable);
 }
