@@ -134,6 +134,10 @@ final class SqlInsert {
       "id", "name", "code"
   };
 
+  private static final String[] MANUFACTURER_FIELDS = {
+      "id", "code", "name", "countrycode"
+  };
+
   static final String INSERT_COMMODITY_TYPE_SQL = String.format(
       "INSERT INTO referencedata.commodity_types (%s) VALUES (%s)",
       StringUtils.join(COMMODITY_TYPES_FIELDS, ", "),
@@ -276,6 +280,12 @@ final class SqlInsert {
       "INSERT INTO referencedata.supply_partners (%s) VALUES (%s)",
       StringUtils.join(SUPPLY_PARTNER_FIELDS, ", "),
       StringUtils.repeat("?", ",", SUPPLY_PARTNER_FIELDS.length)
+  );
+
+  static final String INSERT_MANUFACTURER_SQL = String.format(
+      "INSERT INTO referencedata.manufacturers (%s) VALUES (%s)",
+      StringUtils.join(MANUFACTURER_FIELDS, ", "),
+      StringUtils.repeat("?", ",", MANUFACTURER_FIELDS.length)
   );
 
   private SqlInsert() {

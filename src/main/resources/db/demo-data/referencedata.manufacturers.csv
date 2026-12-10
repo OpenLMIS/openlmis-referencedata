@@ -1,0 +1,10 @@
+id,code,name,countrycode,active,address,email,extradata
+90a3e98c-e3a8-4618-a6eb-69a952e61e62,ACME,Acme,US,true,,,
+2674b4c5-2c9c-4333-abbf-3ebc3e005150,BOC_SCIENCES,BOC Sciences,US,true,,,
+22bbcc17-e42c-46f7-9b3a-3c24040c32cb,DASTECH_INTERNATIONAL,Dastech International,US,true,,,
+5b85e9f0-2735-488e-8bbc-8f07fe673e9c,GLAXOSMITHKLINE,GlaxoSmithKline,GB,true,,,
+1a018c60-a32d-4a9c-9076-a84bf07e8769,INTERVAX_LTD,Intervax Ltd,CA,true,,,
+28353365-8a30-4c20-ac75-183893cbc226,MERCK,Merck,US,true,,,
+e9940ef4-db4e-4d45-b286-554b131a1258,SANOFI,sanofi,FR,true,,,
+25bd8730-4dba-43c6-99b2-3fef5405931c,SCANDINAVIAN_FORMULAS,Scandinavian Formulas,US,true,,,
+f2afd3a9-8f40-473f-9fa9-703a394f1f50,SERUM_INSTITUTE_OF_INDIA,Serum Institute of India,IN,true,,,

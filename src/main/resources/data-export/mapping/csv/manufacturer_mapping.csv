@@ -1,0 +1,7 @@
+from,to,type,entityName,defaultValue
+code,code,DIRECT,,
+name,name,DIRECT,,
+countryCode,countryCode,DIRECT,,
+active,active,DIRECT,,
+address,address,DIRECT,,
+email,email,DIRECT,,

@@ -1,6 +1,9 @@
 15.7.2-SNAPSHOT (WIP)
 ==================
 
+New functionality:
+* [OLMIS-8430](https://openlmis.atlassian.net/browse/OLMIS-8430): Added manufacturers: the `referencedata.manufacturers` table, `/api/manufacturers` (search, create, read, update and audit log; manufacturers are never deleted) and the `MANUFACTURERS_MANAGE` right, granted to the System Administrator role. A manufacturer has a code and a name, each unique ignoring case, an ISO 3166-1 alpha-2 country code (`ZZ`, "unknown", is refused on create), an optional address and email, and `extraData`. `manufacturer.csv` joins data import and export; an import updates rows matched by code ignoring case and saves nothing if any row is invalid. Demo data has one manufacturer for each manufacturer name used by the demo trade items.
+
 Improvements:
 * [OLMIS-8478](https://openlmis.atlassian.net/browse/OLMIS-8478): Added the vaccine forecasting rights checked by the buq service: VACCINE_FORECAST_PREPARE, VACCINE_FORECAST_SUBMIT, VACCINE_FORECAST_AUTHORIZE and VACCINE_FORECAST_APPROVE (supervision), and VACCINE_FORECAST_MANAGE (general admin). System Administrator is granted VACCINE_FORECAST_MANAGE, and users holding that role directly get it without a right assignment regeneration. A right that already exists by name is kept; if an existing VACCINE_FORECAST_MANAGE isn't a general admin right, it isn't granted to System Administrator.
 * [OLMIS-8478](https://openlmis.atlassian.net/browse/OLMIS-8478): Demo data: the roles Prepare Vaccine Forecast and Submit/Authorize Vaccine Forecast for vnurse1 (EPI, home facility) and Approve Vaccine Forecast for divo1 (EPI, Cuamba district approval point).

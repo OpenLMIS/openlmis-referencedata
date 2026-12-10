@@ -102,6 +102,9 @@ public class TestDataInitializerTest {
   private Resource supportedProgramsResource;
 
   @Mock
+  private Resource manufacturersResource;
+
+  @Mock
   private Resource tradeItemsResource;
 
   @Mock
@@ -180,6 +183,7 @@ public class TestDataInitializerTest {
         requisitionGroupMembersResource);
     verify(loader).insertToDbFromCsv("referencedata.supported_programs",
         supportedProgramsResource);
+    verify(loader).insertToDbFromCsv("referencedata.manufacturers", manufacturersResource);
     verify(loader).insertToDbFromCsv("referencedata.trade_items", tradeItemsResource);
     verify(loader).insertToDbFromCsv("referencedata.trade_item_classifications",
         tradeItemClassificationsResource);

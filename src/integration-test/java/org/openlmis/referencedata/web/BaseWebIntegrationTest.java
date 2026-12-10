@@ -71,6 +71,7 @@ import org.openlmis.referencedata.repository.GeographicLevelRepository;
 import org.openlmis.referencedata.repository.GeographicZoneRepository;
 import org.openlmis.referencedata.repository.IdealStockAmountRepository;
 import org.openlmis.referencedata.repository.LotRepository;
+import org.openlmis.referencedata.repository.ManufacturerRepository;
 import org.openlmis.referencedata.repository.OrderableDisplayCategoryRepository;
 import org.openlmis.referencedata.repository.OrderableRepository;
 import org.openlmis.referencedata.repository.ProcessingPeriodRepository;
@@ -250,6 +251,9 @@ public abstract class BaseWebIntegrationTest {
 
   @MockBean
   protected LotRepository lotRepository;
+
+  @MockBean
+  protected ManufacturerRepository manufacturerRepository;
 
   @MockBean
   protected OrderableService orderableService;

@@ -43,10 +43,6 @@ public class UserImportValidator {
 
   private static final int MAX_FIELD_LENGTH = 255;
 
-  private static final String EMAIL_REGEX =
-      "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$";
-  private static final Pattern EMAIL_PATTERN = Pattern.compile(EMAIL_REGEX);
-
   private static final String USERNAME_REGEX = "\\w+";
   private static final Pattern USERNAME_PATTERN = Pattern.compile(USERNAME_REGEX);
 
@@ -125,7 +121,7 @@ public class UserImportValidator {
   private static void validateEmailFormats(List<UserDto> entries) {
     List<String> invalidEmails = entries.stream()
         .map(UserDto::getEmail)
-        .filter(email -> email != null && !EMAIL_PATTERN.matcher(email).matches())
+        .filter(email -> email != null && !EmailFormat.isValid(email))
         .collect(Collectors.toList());
 
     if (!invalidEmails.isEmpty()) {
