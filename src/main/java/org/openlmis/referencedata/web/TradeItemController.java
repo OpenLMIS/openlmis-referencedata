@@ -62,7 +62,8 @@ public class TradeItemController extends BaseController {
   private TradeItemService tradeItemService;
 
   /**
-   * Create or update a trade item.
+   * Create or update a trade item. A trade item whose id is already stored is updated in place;
+   * otherwise a new one is created, with the given id if there is one.
    *
    * @return the trade item that was created or updated.
    */
@@ -74,7 +75,14 @@ public class TradeItemController extends BaseController {
     validator.validate(tradeItemDto, bindingResult);
     throwValidationMessageExceptionIfErrors(bindingResult);
 
-    TradeItem tradeItem = TradeItem.newInstance(tradeItemDto);
+    TradeItem tradeItem = tradeItemDto.getId() == null
+        ? null
+        : repository.findById(tradeItemDto.getId()).orElse(null);
+    if (tradeItem == null) {
+      tradeItem = TradeItem.newInstance(tradeItemDto);
+    } else {
+      tradeItem.updateFrom(tradeItemDto);
+    }
 
     return TradeItemDto.newInstance(repository.save(tradeItem));
   }
