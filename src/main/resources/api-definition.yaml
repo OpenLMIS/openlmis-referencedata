@@ -894,7 +894,7 @@ resourceTypes:
       displayName: Trade Item
       put:
           is: [ secured ]
-          description: Create or update a Trade Item.
+          description: Create or update a Trade Item. When the id is that of a stored Trade Item, it is updated in place. manufacturerOfTradeItem and gtin are taken from the request, so an omitted gtin clears it. Classifications are matched by classificationSystem; a matching one is updated, a new system is added and a system missing from the list is removed. Omitting classifications leaves them unchanged. A duplicate or blank classificationSystem, or a blank classificationId, is rejected.
           body:
             application/json:
               schema: tradeItem

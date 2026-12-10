@@ -16,15 +16,21 @@
 package org.openlmis.referencedata.web;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.singletonList;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Matchers.any;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.openlmis.referencedata.domain.RightName.ORDERABLES_MANAGE;
 import static org.openlmis.referencedata.dto.TradeItemDto.newInstance;
+import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_CLASSIFICATION_ID_REQUIRED;
+import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_CLASSIFICATION_SYSTEM_DUPLICATED;
 import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_GTIN_INVALID_CHECK_DIGIT;
 import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_GTIN_INVALID_LENGTH;
 import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_MANUFACTURER_REQUIRED;
@@ -37,16 +43,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 import org.openlmis.referencedata.domain.Gtin;
 import org.openlmis.referencedata.domain.RightName;
 import org.openlmis.referencedata.domain.TradeItem;
+import org.openlmis.referencedata.dto.TradeItemClassificationDto;
 import org.openlmis.referencedata.dto.TradeItemDto;
 import org.openlmis.referencedata.exception.UnauthorizedException;
 import org.openlmis.referencedata.service.PageDto;
 import org.openlmis.referencedata.util.Message;
 import org.openlmis.referencedata.utils.AuditLogHelper;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
@@ -65,6 +75,11 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
   private static final String GTIN_13 = "5901234123457";
   private static final String PADDED_GTIN_13 = "05901234123457";
   private static final String GTIN_14 = "05890123456786";
+  private static final String SYS_1 = "sys1";
+  private static final String SYS_1_ID = "sys1Id";
+  private static final String NEW_SYS_1_ID = "sys1NewId";
+  private static final String SYS_2 = "sys2";
+  private static final String SYS_2_ID = "sys2Id";
 
   @Before
   public void setUp() {
@@ -92,6 +107,115 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
         .extract().as(TradeItemDto.class);
 
     assertEquals(object, response);
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldUpdateExistingTradeItemInPlace() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+    TradeItem stored = mockStoredItem();
+
+    TradeItemDto object = newInstance(generateItem(MANUFACTURER_TWO_NAME, GTIN_14));
+    object.setId(stored.getId());
+    object.setClassifications(singletonList(classification(SYS_1, NEW_SYS_1_ID)));
+
+    TradeItemDto response = putTradeItem(object);
+
+    ArgumentCaptor<TradeItem> saved = ArgumentCaptor.forClass(TradeItem.class);
+    verify(tradeItemRepository).save(saved.capture());
+    assertSame(stored, saved.getValue());
+    assertEquals(MANUFACTURER_TWO_NAME, response.getManufacturerOfTradeItem());
+    assertEquals(singletonList(classification(SYS_1, NEW_SYS_1_ID)),
+        response.getClassifications());
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldKeepClassificationsWhenOmittedOnUpdate() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+    TradeItem stored = mockStoredItem();
+
+    Map<String, Object> object = new LinkedHashMap<>();
+    object.put("id", stored.getId());
+    object.put("manufacturerOfTradeItem", MANUFACTURER_ONE_NAME);
+    object.put(GTIN, GTIN_14);
+
+    TradeItemDto response = putTradeItem(object);
+
+    assertEquals(asList(classification(SYS_1, SYS_1_ID), classification(SYS_2, SYS_2_ID)),
+        response.getClassifications());
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldCreateTradeItemWithGivenIdWhenNotStored() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+    UUID id = UUID.randomUUID();
+    when(tradeItemRepository.findById(id)).thenReturn(Optional.empty());
+
+    TradeItemDto object = newInstance(generateItem(MANUFACTURER_ONE_NAME, GTIN_14));
+    object.setId(id);
+
+    TradeItemDto response = putTradeItem(object);
+
+    ArgumentCaptor<TradeItem> saved = ArgumentCaptor.forClass(TradeItem.class);
+    verify(tradeItemRepository).save(saved.capture());
+    assertEquals(id, saved.getValue().getId());
+    assertEquals(object, response);
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldRejectDuplicateClassificationSystemOnUpdate() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+    TradeItem stored = mockStoredItem();
+
+    TradeItemDto object = newInstance(generateItem(MANUFACTURER_ONE_NAME, GTIN_14));
+    object.setId(stored.getId());
+    object.setClassifications(asList(classification(SYS_1, SYS_1_ID),
+        classification(SYS_1, NEW_SYS_1_ID)));
+
+    checkBadRequestBody(object, ERROR_CLASSIFICATION_SYSTEM_DUPLICATED, RESOURCE_URL);
+
+    verify(tradeItemRepository, never()).save(any(TradeItem.class));
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldRejectBlankClassificationIdOnUpdate() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+    TradeItem stored = mockStoredItem();
+
+    TradeItemDto object = newInstance(generateItem(MANUFACTURER_ONE_NAME, GTIN_14));
+    object.setId(stored.getId());
+    object.setClassifications(singletonList(classification(SYS_1, " ")));
+
+    checkBadRequestBody(object, ERROR_CLASSIFICATION_ID_REQUIRED, RESOURCE_URL);
+
+    verify(tradeItemRepository, never()).save(any(TradeItem.class));
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldReturnBadRequestWhenDatabaseRejectsDuplicateClassificationSystem() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+    doThrow(new DataIntegrityViolationException("",
+        new ConstraintViolationException("", null, "unq_trade_item_classifications_system")))
+        .when(tradeItemRepository).save(any(TradeItem.class));
+
+    String messageKey = restAssured
+        .given()
+        .header(HttpHeaders.AUTHORIZATION, getTokenHeader())
+        .contentType(MediaType.APPLICATION_JSON_VALUE)
+        .body(newInstance(generateItem(MANUFACTURER_ONE_NAME, GTIN_14)))
+        .when()
+        .put(RESOURCE_URL)
+        .then()
+        .statusCode(400)
+        .extract()
+        .path(MESSAGE_KEY);
+
+    assertEquals(ERROR_CLASSIFICATION_SYSTEM_DUPLICATED, messageKey);
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
@@ -389,10 +513,37 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
+  private TradeItem mockStoredItem() {
+    TradeItem stored = generateItem(MANUFACTURER_ONE_NAME, GTIN_14);
+    stored.setId(UUID.randomUUID());
+    when(tradeItemRepository.findById(stored.getId())).thenReturn(Optional.of(stored));
+    return stored;
+  }
+
+  private TradeItemDto putTradeItem(Object body) {
+    return restAssured
+        .given()
+        .header(HttpHeaders.AUTHORIZATION, getTokenHeader())
+        .contentType(MediaType.APPLICATION_JSON_VALUE)
+        .body(body)
+        .when()
+        .put(RESOURCE_URL)
+        .then()
+        .statusCode(200)
+        .extract().as(TradeItemDto.class);
+  }
+
+  private TradeItemClassificationDto classification(String system, String id) {
+    TradeItemClassificationDto classification = new TradeItemClassificationDto();
+    classification.setClassificationSystem(system);
+    classification.setClassificationId(id);
+    return classification;
+  }
+
   private TradeItem generateItem(String manufacturer, String gtin) {
     TradeItem tradeItem = new TradeItem(manufacturer, new ArrayList<>());
-    tradeItem.assignCommodityType("sys1", "sys1Id");
-    tradeItem.assignCommodityType("sys2", "sys2Id");
+    tradeItem.assignCommodityType(SYS_1, SYS_1_ID);
+    tradeItem.assignCommodityType(SYS_2, SYS_2_ID);
     if (gtin != null) {
       tradeItem.setGtin(new Gtin(gtin));
     }

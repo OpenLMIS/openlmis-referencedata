@@ -18,12 +18,20 @@ package org.openlmis.referencedata.util.messagekeys;
 public abstract class TradeItemMessageKeys extends MessageKeys {
   private static final String ERROR = join(SERVICE_ERROR, TRADE_ITEM);
   private static final String GTIN = "gtin";
+  private static final String CLASSIFICATION_SYSTEM = "classificationSystem";
 
   public static final String ERROR_NOT_FOUND_WITH_ID = join(ERROR, NOT_FOUND, WITH, ID);
   public static final String ERROR_NULL = join(ERROR, NULL);
 
   public static final String ERROR_MANUFACTURER_REQUIRED =
       join(ERROR, "manufacturerOfTradeItem", REQUIRED);
+
+  public static final String ERROR_CLASSIFICATION_SYSTEM_REQUIRED =
+      join(ERROR, CLASSIFICATION_SYSTEM, REQUIRED);
+  public static final String ERROR_CLASSIFICATION_SYSTEM_DUPLICATED =
+      join(ERROR, CLASSIFICATION_SYSTEM, DUPLICATED);
+  public static final String ERROR_CLASSIFICATION_ID_REQUIRED =
+      join(ERROR, "classificationId", REQUIRED);
 
   public static final String ERROR_GTIN_NUMERIC =
       join(ERROR, GTIN, NUMERIC);
