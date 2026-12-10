@@ -24,6 +24,7 @@ import com.google.common.collect.ImmutableSet;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import org.junit.Test;
 import org.openlmis.referencedata.domain.Manufacturer;
 import org.openlmis.referencedata.service.ManufacturerSearchParams;
@@ -189,6 +190,15 @@ public class ManufacturerRepositoryIntegrationTest
     assertTrue(repository.existsByTrimmedName(" merck "));
     assertFalse(repository.existsByTrimmedName("Merc"));
     assertFalse(repository.existsByTrimmedNameAndIdIsNot(" MERCK", merck.getId()));
+  }
+
+  @Test
+  public void shouldFindManufacturerByTrimmedNameIgnoringCase() {
+    Manufacturer merck = save(MERCK_CODE, MERCK, US, true);
+    save(SANOFI_CODE, SANOFI, FR, true);
+
+    assertEquals(Optional.of(merck), repository.findByTrimmedName("  MERCK "));
+    assertEquals(Optional.empty(), repository.findByTrimmedName("Merck & Co"));
   }
 
   private Manufacturer save(String code, String name, String countryCode, boolean active) {
