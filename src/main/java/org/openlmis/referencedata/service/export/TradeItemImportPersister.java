@@ -39,6 +39,7 @@ import org.openlmis.referencedata.dto.TradeItemDto;
 import org.openlmis.referencedata.exception.NotFoundException;
 import org.openlmis.referencedata.repository.OrderableRepository;
 import org.openlmis.referencedata.repository.TradeItemRepository;
+import org.openlmis.referencedata.service.TradeItemManufacturerResolver;
 import org.openlmis.referencedata.util.EasyBatchUtils;
 import org.openlmis.referencedata.util.FileHelper;
 import org.openlmis.referencedata.util.Message;
@@ -60,6 +61,7 @@ public class TradeItemImportPersister
   @Autowired private TradeItemRepository tradeItemRepository;
   @Autowired private OrderableRepository orderableRepository;
   @Autowired private TransactionUtils transactionUtils;
+  @Autowired private TradeItemManufacturerResolver manufacturerResolver;
 
   @Autowired
   @Qualifier("importExecutorService")
@@ -172,7 +174,7 @@ public class TradeItemImportPersister
       Map<String, String> identifiers = orderable.getIdentifiers();
 
       if (identifiers == null || !identifiers.containsKey(TRADE_ITEM_IDENTIFIER_KEY)) {
-        tradeItem = TradeItem.newInstance(new TradeItemDto());
+        tradeItem = TradeItem.newInstance(new TradeItemDto(), null);
       } else {
         String tradeItemIdentifier = identifiers.get(TRADE_ITEM_IDENTIFIER_KEY);
         tradeItem =
@@ -193,7 +195,8 @@ public class TradeItemImportPersister
   }
 
   private void applyCsvFields(TradeItem tradeItem, TradeItemCsvModel dto) {
-    tradeItem.setManufacturerOfTradeItem(dto.getManufacturerOfTradeItem());
+    tradeItem.assignManufacturer(manufacturerResolver.resolve(
+        null, null, dto.getManufacturerOfTradeItem(), tradeItem.getManufacturer()));
     if (dto.getGtin() != null) {
       tradeItem.setGtin(new Gtin(dto.getGtin()));
     }

@@ -27,6 +27,9 @@ import javax.persistence.ColumnResult;
 import javax.persistence.ConstructorResult;
 import javax.persistence.Embedded;
 import javax.persistence.Entity;
+import javax.persistence.FetchType;
+import javax.persistence.JoinColumn;
+import javax.persistence.ManyToOne;
 import javax.persistence.NamedNativeQueries;
 import javax.persistence.NamedNativeQuery;
 import javax.persistence.OneToMany;
@@ -41,6 +44,7 @@ import org.javers.core.metamodel.annotation.DiffIgnore;
 import org.javers.core.metamodel.annotation.TypeName;
 import org.openlmis.referencedata.dto.TradeItemClassificationDto;
 import org.openlmis.referencedata.dto.TradeItemCsvModel;
+import org.openlmis.referencedata.dto.TradeItemManufacturerDto;
 
 /**
  * TradeItems represent branded/produced/physical products.  A TradeItem is used for Product's that
@@ -87,8 +91,12 @@ import org.openlmis.referencedata.dto.TradeItemCsvModel;
 public final class TradeItem extends BaseEntity {
 
   @Getter
-  @Setter
   private String manufacturerOfTradeItem;
+
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "manufacturerid")
+  @Getter
+  private Manufacturer manufacturer;
 
   @OneToMany(mappedBy = "tradeItem", cascade = CascadeType.ALL, orphanRemoval = true)
   @Getter
@@ -101,9 +109,18 @@ public final class TradeItem extends BaseEntity {
   @Embedded
   private Gtin gtin;
 
-  public TradeItem(String manufacturerOfTradeItem, List<TradeItemClassification> classifications) {
-    this.manufacturerOfTradeItem = manufacturerOfTradeItem;
+  public TradeItem(Manufacturer manufacturer, List<TradeItemClassification> classifications) {
     this.classifications = classifications;
+    assignManufacturer(manufacturer);
+  }
+
+  /**
+   * Links the given manufacturer, or none. The manufacturer text is always its name, so it is
+   * never set on its own.
+   */
+  public void assignManufacturer(Manufacturer manufacturer) {
+    this.manufacturer = manufacturer;
+    this.manufacturerOfTradeItem = manufacturer == null ? null : manufacturer.getName();
   }
 
   /**
@@ -166,8 +183,8 @@ public final class TradeItem extends BaseEntity {
    *
    * @param importer instance of {@link Importer}
    */
-  public void updateFrom(Importer importer) {
-    manufacturerOfTradeItem = importer.getManufacturerOfTradeItem();
+  public void updateFrom(Importer importer, Manufacturer manufacturer) {
+    assignManufacturer(manufacturer);
     gtin = importer.getGtin() == null ? null : new Gtin(importer.getGtin());
 
     if (importer.getClassifications() != null) {
@@ -185,10 +202,10 @@ public final class TradeItem extends BaseEntity {
    * @param importer instance of {@link Importer}
    * @return new instance of TradeItem.
    */
-  public static TradeItem newInstance(Importer importer) {
+  public static TradeItem newInstance(Importer importer, Manufacturer manufacturer) {
     TradeItem tradeItem = new TradeItem();
     tradeItem.id = importer.getId();
-    tradeItem.manufacturerOfTradeItem = importer.getManufacturerOfTradeItem();
+    tradeItem.assignManufacturer(manufacturer);
     tradeItem.classifications = new ArrayList<>();
     if (importer.getGtin() != null) {
       tradeItem.gtin = new Gtin(importer.getGtin());
@@ -209,6 +226,7 @@ public final class TradeItem extends BaseEntity {
   public void export(Exporter exporter) {
     exporter.setId(id);
     exporter.setManufacturerOfTradeItem(manufacturerOfTradeItem);
+    exporter.setManufacturer(TradeItemManufacturerDto.newInstance(manufacturer));
     if (gtin != null) {
       exporter.setGtin(gtin.getGtin());
     }
@@ -220,6 +238,10 @@ public final class TradeItem extends BaseEntity {
 
     String getManufacturerOfTradeItem();
 
+    TradeItemManufacturerDto getManufacturer();
+
+    boolean isManufacturerPresent();
+
     List<TradeItemClassificationDto> getClassifications();
 
     String getGtin();
@@ -229,6 +251,8 @@ public final class TradeItem extends BaseEntity {
     void setId(UUID id);
 
     void setManufacturerOfTradeItem(String manufacturerOfTradeItem);
+
+    void setManufacturer(TradeItemManufacturerDto manufacturer);
 
     void setClassifications(List<TradeItemClassificationDto> classifications);
 

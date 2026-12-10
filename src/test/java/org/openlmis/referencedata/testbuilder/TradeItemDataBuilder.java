@@ -18,15 +18,15 @@ package org.openlmis.referencedata.testbuilder;
 import com.google.common.collect.Lists;
 import java.util.List;
 import java.util.UUID;
-import org.apache.commons.lang.RandomStringUtils;
 import org.openlmis.referencedata.domain.CommodityType;
+import org.openlmis.referencedata.domain.Manufacturer;
 import org.openlmis.referencedata.domain.TradeItem;
 import org.openlmis.referencedata.domain.TradeItemClassification;
 
 public class TradeItemDataBuilder {
 
   private UUID id;
-  private String manufacturerOfTradeItem;
+  private Manufacturer manufacturer;
   private List<TradeItemClassification> classifications;
 
   /**
@@ -34,7 +34,6 @@ public class TradeItemDataBuilder {
    */
   public TradeItemDataBuilder() {
     id = UUID.randomUUID();
-    manufacturerOfTradeItem = RandomStringUtils.randomAlphanumeric(5);
     classifications = Lists.newArrayList();
   }
 
@@ -62,10 +61,10 @@ public class TradeItemDataBuilder {
   }
 
   /**
-   * Adds manufacturerOfTradeItem based on the provided data.
+   * Links the given manufacturer.
    */
-  public TradeItemDataBuilder withManufacturerOfTradeItem(String manufacturerOfTradeItem) {
-    this.manufacturerOfTradeItem = manufacturerOfTradeItem;
+  public TradeItemDataBuilder withManufacturer(Manufacturer manufacturer) {
+    this.manufacturer = manufacturer;
     return this;
   }
 
@@ -73,7 +72,7 @@ public class TradeItemDataBuilder {
    * Creates a new instance of {@link TradeItem} without id field.
    */
   public TradeItem buildAsNew() {
-    return new TradeItem(manufacturerOfTradeItem, classifications);
+    return new TradeItem(manufacturer, classifications);
   }
 
   /**

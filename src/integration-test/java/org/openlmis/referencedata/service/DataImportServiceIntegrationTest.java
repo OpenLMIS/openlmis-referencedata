@@ -19,9 +19,11 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_MANUFACTURER_NAME_NOT_REGISTERED;
 
 import com.google.common.util.concurrent.MoreExecutors;
 import java.io.ByteArrayOutputStream;
@@ -50,6 +52,7 @@ import org.openlmis.referencedata.Application;
 import org.openlmis.referencedata.domain.Code;
 import org.openlmis.referencedata.domain.Dispensable;
 import org.openlmis.referencedata.domain.Gtin;
+import org.openlmis.referencedata.domain.Manufacturer;
 import org.openlmis.referencedata.domain.Orderable;
 import org.openlmis.referencedata.domain.OrderableDisplayCategory;
 import org.openlmis.referencedata.domain.Program;
@@ -58,6 +61,8 @@ import org.openlmis.referencedata.domain.TradeItem;
 import org.openlmis.referencedata.dto.DispensableDto;
 import org.openlmis.referencedata.dto.ImportResponseDto;
 import org.openlmis.referencedata.dto.TradeItemCsvModel;
+import org.openlmis.referencedata.exception.ValidationMessageException;
+import org.openlmis.referencedata.repository.ManufacturerRepository;
 import org.openlmis.referencedata.repository.OrderableDisplayCategoryRepository;
 import org.openlmis.referencedata.repository.OrderableRepository;
 import org.openlmis.referencedata.repository.ProgramOrderableRepository;
@@ -67,6 +72,7 @@ import org.openlmis.referencedata.service.export.DataImportService;
 import org.openlmis.referencedata.service.export.OrderableImportPersister;
 import org.openlmis.referencedata.service.export.ProgramOrderableImportPersister;
 import org.openlmis.referencedata.service.export.TradeItemImportPersister;
+import org.openlmis.referencedata.testbuilder.ManufacturerDataBuilder;
 import org.openlmis.referencedata.testbuilder.OrderableDataBuilder;
 import org.openlmis.referencedata.testbuilder.OrderableDisplayCategoryDataBuilder;
 import org.openlmis.referencedata.testbuilder.ProgramDataBuilder;
@@ -207,6 +213,10 @@ public class DataImportServiceIntegrationTest {
   );
 
   private Program persistedProgram;
+  private Manufacturer testManufacturer;
+  private Manufacturer itemManufacturer1;
+  private Manufacturer itemManufacturer2;
+  private Manufacturer itemManufacturer3;
   private OrderableDisplayCategory persistedOrderableDisplayCategory;
 
   @Rule
@@ -231,6 +241,9 @@ public class DataImportServiceIntegrationTest {
   private TradeItemRepository tradeItemRepository;
 
   @Autowired
+  private ManufacturerRepository manufacturerRepository;
+
+  @Autowired
   private OrderableImportPersister orderableImportPersister;
 
   @Autowired
@@ -251,6 +264,10 @@ public class DataImportServiceIntegrationTest {
     persistedProgram = createAndPersistProgram(PROGRAM_CODE);
     persistedOrderableDisplayCategory =
         createAndPersistOrderableDisplayCategory(ORDERABLE_DISPLAY_CATEGORY);
+    testManufacturer = createAndPersistManufacturer(TEST_MANUFACTURER);
+    itemManufacturer1 = createAndPersistManufacturer(ITEM_MANUFACTURER_1);
+    itemManufacturer2 = createAndPersistManufacturer(ITEM_MANUFACTURER_2);
+    itemManufacturer3 = createAndPersistManufacturer(ITEM_MANUFACTURER_3);
 
     when(profiler.startNested(anyString())).thenReturn(profiler);
     when(transactionUtils.runInOwnTransaction(any(Supplier.class)))
@@ -390,18 +407,21 @@ public class DataImportServiceIntegrationTest {
     assertEquals(importedOrderable1.getTradeItemIdentifier(),
         importedTradeItem1.getId().toString());
     assertEquals(importedTradeItem1.getManufacturerOfTradeItem(), ITEM_MANUFACTURER_1);
+    assertEquals(itemManufacturer1.getId(), importedTradeItem1.getManufacturer().getId());
 
     // then check if orderable with existing trade item was updated
     assertTrue(importedOrderable2.getIdentifiers().containsKey(TRADE_ITEM));
     assertEquals(importedOrderable2.getTradeItemIdentifier(),
         importedTradeItem2.getId().toString());
     assertEquals(importedTradeItem2.getManufacturerOfTradeItem(), ITEM_MANUFACTURER_2);
+    assertEquals(itemManufacturer2.getId(), importedTradeItem2.getManufacturer().getId());
 
     // then check if orderable without any identifiers was updated
     assertTrue(importedOrderable3.getIdentifiers().containsKey(TRADE_ITEM));
     assertEquals(importedOrderable3.getTradeItemIdentifier(),
         importedTradeItem3.getId().toString());
     assertEquals(importedTradeItem3.getManufacturerOfTradeItem(), ITEM_MANUFACTURER_3);
+    assertEquals(itemManufacturer3.getId(), importedTradeItem3.getManufacturer().getId());
   }
 
   @Test
@@ -435,10 +455,30 @@ public class DataImportServiceIntegrationTest {
   }
 
   @Test
+  public void shouldRejectUnregisteredManufacturerNameInCsv()
+      throws IOException, InterruptedException {
+    // given
+    setUpThreeOrderableTradeItemFixture();
+    MockMultipartFile multipartFile = createZippedCsv(
+        Arrays.asList(Arrays.asList(ORDERABLE_CODE_3, "Not Registered Ltd")),
+        TRADE_ITEM_CORRECT_HEADERS, TRADE_ITEM_FILE);
+
+    // when
+    try {
+      dataImportService.importData(multipartFile, profiler);
+      fail("Expected the import to be rejected");
+    } catch (ValidationMessageException ex) {
+      // then
+      assertEquals(ERROR_MANUFACTURER_NAME_NOT_REGISTERED, ex.asMessage().getKey());
+    }
+    assertNull(fetchImportedOrderable(ORDERABLE_CODE_3).getTradeItemIdentifier());
+  }
+
+  @Test
   public void shouldIncludeGtinInExportableTradeItemCsvModels() {
     // given a trade item that carries a (short) GTIN, linked to an orderable
     TradeItem tradeItem = new TradeItemDataBuilder()
-        .withManufacturerOfTradeItem(TEST_MANUFACTURER)
+        .withManufacturer(testManufacturer)
         .buildAsNew();
     tradeItem.setGtin(new Gtin(GTIN_8));
     tradeItemRepository.saveAndFlush(tradeItem);
@@ -460,8 +500,8 @@ public class DataImportServiceIntegrationTest {
   }
 
   private void setUpThreeOrderableTradeItemFixture() {
-    final TradeItem persistedTradeItem1 = createAndPersistTradeItem(TEST_MANUFACTURER);
-    final TradeItem persistedTradeItem2 = createAndPersistTradeItem(TEST_MANUFACTURER);
+    final TradeItem persistedTradeItem1 = createAndPersistTradeItem(testManufacturer);
+    final TradeItem persistedTradeItem2 = createAndPersistTradeItem(testManufacturer);
 
     createAndPersistOrderable(
         ORDERABLE_CODE_1, TEST_NAME, TEST_DISPENSABLE,
@@ -558,12 +598,17 @@ public class DataImportServiceIntegrationTest {
     return programOrderable;
   }
 
-  private TradeItem createAndPersistTradeItem(String manufacturer) {
+  private TradeItem createAndPersistTradeItem(Manufacturer manufacturer) {
     TradeItem tradeItem = new TradeItemDataBuilder()
-        .withManufacturerOfTradeItem(manufacturer)
+        .withManufacturer(manufacturer)
         .buildAsNew();
     tradeItemRepository.saveAndFlush(tradeItem);
     return tradeItem;
+  }
+
+  private Manufacturer createAndPersistManufacturer(String name) {
+    return manufacturerRepository.saveAndFlush(
+        new ManufacturerDataBuilder().withName(name).buildAsNew());
   }
 
   private MockMultipartFile createZippedCsv(List<List<String>> fields,

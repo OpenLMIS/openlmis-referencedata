@@ -24,9 +24,6 @@ public abstract class TradeItemMessageKeys extends MessageKeys {
   public static final String ERROR_NOT_FOUND_WITH_ID = join(ERROR, NOT_FOUND, WITH, ID);
   public static final String ERROR_NULL = join(ERROR, NULL);
 
-  public static final String ERROR_MANUFACTURER_REQUIRED =
-      join(ERROR, "manufacturerOfTradeItem", REQUIRED);
-
   public static final String ERROR_MANUFACTURER_NOT_FOUND =
       join(ERROR, MANUFACTURER, NOT_FOUND);
   public static final String ERROR_MANUFACTURER_INACTIVE =

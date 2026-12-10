@@ -36,10 +36,12 @@ import java.util.UUID;
 import javax.persistence.EntityManager;
 import org.junit.Test;
 import org.openlmis.referencedata.domain.Gtin;
+import org.openlmis.referencedata.domain.Manufacturer;
 import org.openlmis.referencedata.domain.TradeItem;
 import org.openlmis.referencedata.domain.TradeItemClassification;
 import org.openlmis.referencedata.dto.TradeItemClassificationDto;
 import org.openlmis.referencedata.dto.TradeItemDto;
+import org.openlmis.referencedata.testbuilder.ManufacturerDataBuilder;
 import org.openlmis.referencedata.testbuilder.TradeItemDataBuilder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -68,6 +70,9 @@ public class TradeItemRepositoryIntegrationTest extends
   @Autowired
   private EntityManager entityManager;
 
+  @Autowired
+  private ManufacturerRepository manufacturerRepository;
+
   @Override
   CrudRepository<TradeItem, UUID> getRepository() {
     return repository;
@@ -75,9 +80,7 @@ public class TradeItemRepositoryIntegrationTest extends
 
   @Override
   TradeItem generateInstance() {
-    TradeItem tradeItem = new TradeItemDataBuilder()
-        .withManufacturerOfTradeItem("advil")
-        .buildAsNew();
+    TradeItem tradeItem = new TradeItemDataBuilder().buildAsNew();
 
     tradeItem.assignCommodityType("classSys1", CLASS_ID_1);
     tradeItem.assignCommodityType("classSys2", "MDV2");
@@ -127,7 +130,7 @@ public class TradeItemRepositoryIntegrationTest extends
     importer.setManufacturerOfTradeItem("advil");
     importer.setClassifications(asList(classificationDto("cxxx", "bb"),
         classificationDto("cxxx", "bb2")));
-    TradeItem tradeItem = TradeItem.newInstance(importer);
+    TradeItem tradeItem = TradeItem.newInstance(importer, null);
 
     repository.save(tradeItem);
 
@@ -233,7 +236,7 @@ public class TradeItemRepositoryIntegrationTest extends
     final UUID rowId = classification(tradeItem, CLASS_SYS_1).getId();
 
     tradeItem.updateFrom(importer(classificationDto(CLASS_SYS_1, NEW_CLASS_ID),
-        classificationDto("classSys3", "MDV3")));
+        classificationDto("classSys3", "MDV3")), null);
     TradeItem result = saveAndReload(tradeItem);
 
     assertThat(result.getClassifications(), hasSize(2));
@@ -248,7 +251,7 @@ public class TradeItemRepositoryIntegrationTest extends
   public void shouldRemoveAllClassificationsOnEmptyList() {
     TradeItem tradeItem = saveAndReload(generateInstance());
 
-    tradeItem.updateFrom(importer());
+    tradeItem.updateFrom(importer(), null);
     TradeItem result = saveAndReload(tradeItem);
 
     assertThat(result.getClassifications(), is(empty()));
@@ -261,7 +264,7 @@ public class TradeItemRepositoryIntegrationTest extends
     TradeItemDto importer = importer();
     importer.setClassifications(null);
 
-    tradeItem.updateFrom(importer);
+    tradeItem.updateFrom(importer, null);
     TradeItem result = saveAndReload(tradeItem);
 
     assertThat(result.getClassifications(), hasSize(2));
@@ -270,12 +273,25 @@ public class TradeItemRepositoryIntegrationTest extends
   }
 
   @Test
+  public void shouldPersistManufacturerLink() {
+    Manufacturer merck = manufacturerRepository.saveAndFlush(new ManufacturerDataBuilder()
+        .withName("Merck").buildAsNew());
+    TradeItem tradeItem = saveAndReload(generateInstance());
+
+    tradeItem.assignManufacturer(merck);
+    TradeItem result = saveAndReload(tradeItem);
+
+    assertEquals(merck.getId(), result.getManufacturer().getId());
+    assertEquals("Merck", result.getManufacturerOfTradeItem());
+  }
+
+  @Test
   public void shouldCreateWithGivenIdWhenNotStored() {
     UUID id = UUID.randomUUID();
     TradeItemDto importer = importer(classificationDto(CLASS_SYS_1, CLASS_ID_1));
     importer.setId(id);
 
-    repository.saveAndFlush(TradeItem.newInstance(importer));
+    repository.saveAndFlush(TradeItem.newInstance(importer, null));
     entityManager.clear();
 
     TradeItem result = repository.findById(id).orElse(null);

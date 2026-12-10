@@ -32,12 +32,13 @@ import java.util.UUID;
 import org.junit.Test;
 import org.openlmis.referencedata.dto.TradeItemClassificationDto;
 import org.openlmis.referencedata.dto.TradeItemDto;
+import org.openlmis.referencedata.dto.TradeItemManufacturerDto;
+import org.openlmis.referencedata.testbuilder.ManufacturerDataBuilder;
 
 @SuppressWarnings("PMD.TooManyMethods")
 public class TradeItemTest {
 
   private static final String IBUPROFEN_NAME = "Ibuprofen";
-  private static final String ADVIL_NAME = "Advil";
   private static final String CLASSIFICATION_SYSTEM = "some-system";
   private static final String CLASSIFICATION_ID = "some-id";
   private static final String CID1 = "CID1";
@@ -47,27 +48,31 @@ public class TradeItemTest {
   private static final String SYSTEM_C = "system C";
   private static final String GTIN = "05890123456786";
   private static final String OTHER_MANUFACTURER = "Other manufacturer";
+  private static final String MERCK = "Merck";
 
   private CommodityType ibuprofen = new CommodityType(IBUPROFEN_NAME, CLASSIFICATION_SYSTEM,
       CLASSIFICATION_ID, null, null);
+
+  private final Manufacturer merck = new ManufacturerDataBuilder()
+      .withCode("MERCK").withName("Merck").build();
 
   private TradeItem advil;
 
   @Test
   public void canFulfillWithClassification() throws Exception {
-    advil = new TradeItem(ADVIL_NAME, new ArrayList<>());
+    advil = new TradeItem(merck, new ArrayList<>());
     assertFalse(advil.canFulfill(ibuprofen));
 
     TradeItemClassification classification = new TradeItemClassification();
     classification.setClassificationSystem(CLASSIFICATION_SYSTEM);
     classification.setClassificationId(CLASSIFICATION_ID);
-    advil = new TradeItem(ADVIL_NAME, Collections.singletonList(classification));
+    advil = new TradeItem(merck, Collections.singletonList(classification));
     assertTrue(advil.canFulfill(ibuprofen));
   }
 
   @Test
   public void shouldAssignCommodityTypeBySystem() {
-    advil = new TradeItem(ADVIL_NAME, new ArrayList<>());
+    advil = new TradeItem(merck, new ArrayList<>());
 
     advil.assignCommodityType(SYSTEM_A, CID1);
     advil.assignCommodityType(SYSTEM_A, CID2);
@@ -87,7 +92,7 @@ public class TradeItemTest {
     TradeItemClassification systemA = advil.findClassificationBySystem(SYSTEM_A);
 
     advil.updateFrom(importer(GTIN, classification(SYSTEM_A, "CID9"),
-        classification(SYSTEM_C, "CID3")));
+        classification(SYSTEM_C, "CID3")), merck);
 
     assertThat(advil.getClassifications(), hasSize(2));
     assertThat(advil.findClassificationBySystem(SYSTEM_A), is(sameInstance(systemA)));
@@ -102,7 +107,7 @@ public class TradeItemTest {
     TradeItemDto importer = importer(GTIN);
     importer.setClassifications(null);
 
-    advil.updateFrom(importer);
+    advil.updateFrom(importer, merck);
 
     assertThat(advil.getClassifications(), hasSize(2));
     assertThat(advil.findClassificationBySystem(SYSTEM_A).getClassificationId(), is(CID1));
@@ -113,7 +118,7 @@ public class TradeItemTest {
   public void shouldRemoveAllClassificationsWhenImporterHasEmptyList() {
     advil = tradeItemWith(SYSTEM_A, CID1, SYSTEM_B, CID2);
 
-    advil.updateFrom(importer(GTIN));
+    advil.updateFrom(importer(GTIN), merck);
 
     assertThat(advil.getClassifications(), is(empty()));
   }
@@ -123,19 +128,20 @@ public class TradeItemTest {
     advil = tradeItemWith(SYSTEM_A, CID1, SYSTEM_B, CID2);
     List<TradeItemClassification> classifications = advil.getClassifications();
 
-    advil.updateFrom(importer(GTIN, classification(SYSTEM_C, "CID3")));
+    advil.updateFrom(importer(GTIN, classification(SYSTEM_C, "CID3")), merck);
 
     assertThat(advil.getClassifications(), is(sameInstance(classifications)));
   }
 
   @Test
-  public void shouldUpdateManufacturerAndGtin() {
+  public void shouldIgnoreImporterTextOnUpdate() {
     advil = tradeItemWith(SYSTEM_A, CID1, SYSTEM_B, CID2);
     final UUID id = advil.getId();
 
-    advil.updateFrom(importer(GTIN));
+    advil.updateFrom(importer(GTIN), merck);
 
-    assertThat(advil.getManufacturerOfTradeItem(), is(OTHER_MANUFACTURER));
+    assertThat(advil.getManufacturer(), is(sameInstance(merck)));
+    assertThat(advil.getManufacturerOfTradeItem(), is(MERCK));
     assertThat(advil.getGtin(), is(new Gtin(GTIN)));
     assertThat(advil.getId(), is(id));
   }
@@ -145,13 +151,64 @@ public class TradeItemTest {
     advil = tradeItemWith(SYSTEM_A, CID1, SYSTEM_B, CID2);
     advil.setGtin(new Gtin(GTIN));
 
-    advil.updateFrom(importer(null));
+    advil.updateFrom(importer(null), merck);
 
     assertNull(advil.getGtin());
   }
 
+  @Test
+  public void shouldIgnoreImporterTextOnCreate() {
+    advil = TradeItem.newInstance(importer(GTIN), merck);
+
+    assertThat(advil.getManufacturer(), is(sameInstance(merck)));
+    assertThat(advil.getManufacturerOfTradeItem(), is(MERCK));
+  }
+
+  @Test
+  public void shouldDeriveTextFromManufacturer() {
+    advil = tradeItemWith(SYSTEM_A, CID1, SYSTEM_B, CID2);
+
+    advil.assignManufacturer(merck);
+
+    assertThat(advil.getManufacturer(), is(sameInstance(merck)));
+    assertThat(advil.getManufacturerOfTradeItem(), is(MERCK));
+  }
+
+  @Test
+  public void shouldClearBothWhenManufacturerIsNull() {
+    advil = tradeItemWith(SYSTEM_A, CID1, SYSTEM_B, CID2);
+
+    advil.assignManufacturer(null);
+
+    assertNull(advil.getManufacturer());
+    assertNull(advil.getManufacturerOfTradeItem());
+  }
+
+  @Test
+  public void shouldExportManufacturerReference() {
+    advil = tradeItemWith(SYSTEM_A, CID1, SYSTEM_B, CID2);
+    TradeItemDto exported = new TradeItemDto();
+
+    advil.export(exported);
+
+    assertThat(exported.getManufacturer(),
+        is(new TradeItemManufacturerDto(merck.getId(), "MERCK", MERCK)));
+    assertThat(exported.getManufacturerOfTradeItem(), is(MERCK));
+  }
+
+  @Test
+  public void shouldExportNullManufacturerWhenUnlinked() {
+    advil = new TradeItem(null, new ArrayList<>());
+    TradeItemDto exported = new TradeItemDto();
+
+    advil.export(exported);
+
+    assertNull(exported.getManufacturer());
+    assertNull(exported.getManufacturerOfTradeItem());
+  }
+
   private TradeItem tradeItemWith(String system1, String id1, String system2, String id2) {
-    TradeItem tradeItem = new TradeItem(ADVIL_NAME, new ArrayList<>());
+    TradeItem tradeItem = new TradeItem(merck, new ArrayList<>());
     tradeItem.setId(UUID.randomUUID());
     tradeItem.assignCommodityType(system1, id1);
     tradeItem.assignCommodityType(system2, id2);

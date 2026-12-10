@@ -16,12 +16,18 @@
 package org.openlmis.referencedata.web;
 
 import static org.openlmis.referencedata.domain.RightName.ORDERABLES_MANAGE;
+import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_MANUFACTURER_ID_OR_CODE_REQUIRED;
 
 import java.util.UUID;
+import org.apache.commons.lang3.StringUtils;
+import org.openlmis.referencedata.domain.Manufacturer;
 import org.openlmis.referencedata.domain.TradeItem;
 import org.openlmis.referencedata.dto.TradeItemDto;
+import org.openlmis.referencedata.dto.TradeItemManufacturerDto;
 import org.openlmis.referencedata.exception.NotFoundException;
+import org.openlmis.referencedata.exception.ValidationMessageException;
 import org.openlmis.referencedata.repository.TradeItemRepository;
+import org.openlmis.referencedata.service.TradeItemManufacturerResolver;
 import org.openlmis.referencedata.service.TradeItemSearchParams;
 import org.openlmis.referencedata.service.TradeItemService;
 import org.openlmis.referencedata.util.Pagination;
@@ -61,6 +67,9 @@ public class TradeItemController extends BaseController {
   @Autowired
   private TradeItemService tradeItemService;
 
+  @Autowired
+  private TradeItemManufacturerResolver manufacturerResolver;
+
   /**
    * Create or update a trade item. A trade item whose id is already stored is updated in place;
    * otherwise a new one is created, with the given id if there is one.
@@ -78,13 +87,31 @@ public class TradeItemController extends BaseController {
     TradeItem tradeItem = tradeItemDto.getId() == null
         ? null
         : repository.findById(tradeItemDto.getId()).orElse(null);
+    Manufacturer manufacturer = resolveManufacturer(
+        tradeItemDto, tradeItem == null ? null : tradeItem.getManufacturer());
     if (tradeItem == null) {
-      tradeItem = TradeItem.newInstance(tradeItemDto);
+      tradeItem = TradeItem.newInstance(tradeItemDto, manufacturer);
     } else {
-      tradeItem.updateFrom(tradeItemDto);
+      tradeItem.updateFrom(tradeItemDto, manufacturer);
     }
 
     return TradeItemDto.newInstance(repository.save(tradeItem));
+  }
+
+  private Manufacturer resolveManufacturer(TradeItemDto tradeItemDto, Manufacturer current) {
+    if (!tradeItemDto.isManufacturerPresent()) {
+      return manufacturerResolver.resolve(
+          null, null, tradeItemDto.getManufacturerOfTradeItem(), current);
+    }
+
+    TradeItemManufacturerDto reference = tradeItemDto.getManufacturer();
+    if (reference == null) {
+      return null;
+    }
+    if (reference.getId() == null && StringUtils.isBlank(reference.getCode())) {
+      throw new ValidationMessageException(ERROR_MANUFACTURER_ID_OR_CODE_REQUIRED);
+    }
+    return manufacturerResolver.resolve(reference.getId(), reference.getCode(), null, current);
   }
 
   /**

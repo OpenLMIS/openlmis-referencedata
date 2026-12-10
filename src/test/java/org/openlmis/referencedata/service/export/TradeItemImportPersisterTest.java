@@ -17,6 +17,8 @@ package org.openlmis.referencedata.service.export;
 
 import static org.junit.Assert.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -36,12 +38,15 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 import org.openlmis.referencedata.domain.Code;
+import org.openlmis.referencedata.domain.Manufacturer;
 import org.openlmis.referencedata.domain.Orderable;
 import org.openlmis.referencedata.domain.TradeItem;
 import org.openlmis.referencedata.dto.ImportResponseDto;
 import org.openlmis.referencedata.dto.TradeItemCsvModel;
 import org.openlmis.referencedata.repository.OrderableRepository;
 import org.openlmis.referencedata.repository.TradeItemRepository;
+import org.openlmis.referencedata.service.TradeItemManufacturerResolver;
+import org.openlmis.referencedata.testbuilder.ManufacturerDataBuilder;
 import org.openlmis.referencedata.testbuilder.OrderableDataBuilder;
 import org.openlmis.referencedata.testbuilder.TradeItemDataBuilder;
 import org.openlmis.referencedata.util.FileHelper;
@@ -66,6 +71,7 @@ public class TradeItemImportPersisterTest {
   @Mock private TradeItemRepository tradeItemRepository;
   @Mock private OrderableRepository orderableRepository;
   @Mock private TransactionUtils transactionUtils;
+  @Mock private TradeItemManufacturerResolver manufacturerResolver;
   @InjectMocks private TradeItemImportPersister tradeItemImportPersister;
 
   @Before
@@ -118,6 +124,22 @@ public class TradeItemImportPersisterTest {
 
     // Then it is stored zero-padded to the 14-digit form
     assertEquals(PADDED_GTIN_8, tradeItem.getGtin().getGtin());
+  }
+
+  @Test
+  public void shouldLinkManufacturerResolvedByName() throws InterruptedException {
+    // Given
+    Manufacturer manufacturer = new ManufacturerDataBuilder().withName("Merck").build();
+    when(manufacturerResolver.resolve(isNull(), isNull(), eq("manufacturer"), isNull()))
+        .thenReturn(manufacturer);
+    setupMocksForSuccess();
+
+    // When
+    tradeItemImportPersister.processAndPersist(dataStream, mock(Profiler.class));
+
+    // Then
+    assertEquals(manufacturer, tradeItem.getManufacturer());
+    assertEquals("Merck", tradeItem.getManufacturerOfTradeItem());
   }
 
   private void setupMocksForSuccess() {
