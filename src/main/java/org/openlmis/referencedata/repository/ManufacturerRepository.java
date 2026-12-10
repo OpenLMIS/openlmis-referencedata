@@ -35,11 +35,11 @@ public interface ManufacturerRepository extends JpaRepository<Manufacturer, UUID
   boolean existsByCodeIgnoreCaseAndIdIsNot(String code, UUID id);
 
   @Query("SELECT CASE WHEN COUNT(m) > 0 THEN true ELSE false END FROM Manufacturer m"
-      + " WHERE LOWER(TRIM(m.name)) = LOWER(TRIM(:name))")
+      + " WHERE UPPER(TRIM(m.name)) = UPPER(TRIM(:name))")
   boolean existsByTrimmedName(@Param("name") String name);
 
   @Query("SELECT CASE WHEN COUNT(m) > 0 THEN true ELSE false END FROM Manufacturer m"
-      + " WHERE LOWER(TRIM(m.name)) = LOWER(TRIM(:name)) AND m.id <> :id")
+      + " WHERE UPPER(TRIM(m.name)) = UPPER(TRIM(:name)) AND m.id <> :id")
   boolean existsByTrimmedNameAndIdIsNot(@Param("name") String name, @Param("id") UUID id);
 
   @Query(value = "SELECT\n"

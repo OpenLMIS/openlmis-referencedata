@@ -59,7 +59,7 @@ public class ManufacturerRepositoryImpl implements ManufacturerRepositoryCustom 
     Root<Manufacturer> root = query.from(Manufacturer.class);
     query.select(root)
         .where(buildPredicate(builder, root, searchParams))
-        .orderBy(builder.asc(builder.lower(root.get(NAME))));
+        .orderBy(builder.asc(builder.upper(root.get(NAME))));
 
     Pair<Integer, Integer> maxAndFirst = PageableUtil.querysMaxAndFirstResult(pageable);
     List<Manufacturer> result = entityManager.createQuery(query)

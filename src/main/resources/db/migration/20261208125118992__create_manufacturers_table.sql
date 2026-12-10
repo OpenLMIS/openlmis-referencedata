@@ -10,5 +10,5 @@ CREATE TABLE referencedata.manufacturers (
     CONSTRAINT manufacturers_pkey PRIMARY KEY (id)
 );
 
-CREATE UNIQUE INDEX unq_manufacturer_code ON referencedata.manufacturers (LOWER(code));
-CREATE UNIQUE INDEX unq_manufacturer_name ON referencedata.manufacturers (LOWER(TRIM(name)));
+CREATE UNIQUE INDEX unq_manufacturer_code ON referencedata.manufacturers (UPPER(code));
+CREATE UNIQUE INDEX unq_manufacturer_name ON referencedata.manufacturers (UPPER(TRIM(name)));

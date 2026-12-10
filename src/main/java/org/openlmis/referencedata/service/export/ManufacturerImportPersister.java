@@ -105,11 +105,11 @@ public class ManufacturerImportPersister
     Set<String> names = new HashSet<>();
 
     for (ManufacturerDto dto : dtos) {
-      if (dto.getCode() != null && !codes.add(dto.getCode().toLowerCase(Locale.ENGLISH))) {
+      if (dto.getCode() != null && !codes.add(dto.getCode().toUpperCase(Locale.ENGLISH))) {
         throw new ValidationMessageException(
             ManufacturerMessageKeys.ERROR_IMPORT_DUPLICATED_CODE, dto.getCode());
       }
-      if (dto.getName() != null && !names.add(dto.getName().toLowerCase(Locale.ENGLISH))) {
+      if (dto.getName() != null && !names.add(dto.getName().toUpperCase(Locale.ENGLISH))) {
         throw new ValidationMessageException(
             ManufacturerMessageKeys.ERROR_IMPORT_DUPLICATED_NAME, dto.getName());
       }
