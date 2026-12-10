@@ -17,11 +17,13 @@ package org.openlmis.referencedata.service;
 
 import static org.junit.Assert.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.google.common.collect.Sets;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -86,7 +88,7 @@ public class TradeItemServiceTest {
   public void shouldSearchTradeItemsByIds() {
     TradeItem tradeItem = new TradeItemDataBuilder().build();
     Set<UUID> ids = Collections.singleton(tradeItem.getId());
-    TradeItemSearchParams params = new TradeItemSearchParams(ids, null, false, null);
+    TradeItemSearchParams params = new TradeItemSearchParams(ids, null, false, null, null);
     when(tradeItemRepository.findAllById(ids)).thenReturn(Lists.newArrayList(tradeItem));
 
     Page<TradeItem> result = service.search(params, PAGEABLE);
@@ -100,13 +102,14 @@ public class TradeItemServiceTest {
   public void shouldSearchTradeItemsByClassificationIdWithFullMatch() {
     TradeItem tradeItem = new TradeItemDataBuilder().build();
     String classificationId = "classification-1";
-    TradeItemSearchParams params = new TradeItemSearchParams(null, classificationId, true, null);
-    when(tradeItemRepository.findByClassificationId(classificationId))
+    TradeItemSearchParams params =
+        new TradeItemSearchParams(null, classificationId, true, null, null);
+    when(tradeItemRepository.search(classificationId, true, Collections.emptySet()))
         .thenReturn(Lists.newArrayList(tradeItem));
 
     Page<TradeItem> result = service.search(params, PAGEABLE);
 
-    verify(tradeItemRepository).findByClassificationId(classificationId);
+    verify(tradeItemRepository).search(classificationId, true, Collections.emptySet());
     assertEquals(1, result.getContent().size());
   }
 
@@ -114,20 +117,37 @@ public class TradeItemServiceTest {
   public void shouldSearchTradeItemsByClassificationIdWithPartialMatch() {
     TradeItem tradeItem = new TradeItemDataBuilder().build();
     String classificationId = "classification";
-    TradeItemSearchParams params = new TradeItemSearchParams(null, classificationId, false, null);
-    when(tradeItemRepository.findByClassificationIdLike(classificationId))
+    TradeItemSearchParams params =
+        new TradeItemSearchParams(null, classificationId, false, null, null);
+    when(tradeItemRepository.search(classificationId, false, Collections.emptySet()))
         .thenReturn(Lists.newArrayList(tradeItem));
 
     Page<TradeItem> result = service.search(params, PAGEABLE);
 
-    verify(tradeItemRepository).findByClassificationIdLike(classificationId);
+    verify(tradeItemRepository).search(classificationId, false, Collections.emptySet());
+    assertEquals(1, result.getContent().size());
+  }
+
+  @Test
+  public void shouldSearchTradeItemsByManufacturerId() {
+    TradeItem tradeItem = new TradeItemDataBuilder().build();
+    Set<UUID> manufacturerIds = Sets.newHashSet(UUID.randomUUID(), UUID.randomUUID());
+    TradeItemSearchParams params =
+        new TradeItemSearchParams(null, " ", false, null, manufacturerIds);
+    when(tradeItemRepository.search(null, false, manufacturerIds))
+        .thenReturn(Lists.newArrayList(tradeItem));
+
+    Page<TradeItem> result = service.search(params, PAGEABLE);
+
+    verify(tradeItemRepository).search(null, false, manufacturerIds);
+    verify(tradeItemRepository, never()).findAll(PAGEABLE);
     assertEquals(1, result.getContent().size());
   }
 
   @Test
   public void shouldSearchTradeItemsByGtin() {
     TradeItem tradeItem = new TradeItemDataBuilder().build();
-    TradeItemSearchParams params = new TradeItemSearchParams(null, null, false, GTIN_14);
+    TradeItemSearchParams params = new TradeItemSearchParams(null, null, false, GTIN_14, null);
     when(tradeItemRepository.findByGtin(GTIN_14)).thenReturn(Optional.of(tradeItem));
 
     Page<TradeItem> result = service.search(params, PAGEABLE);
@@ -140,7 +160,7 @@ public class TradeItemServiceTest {
   @Test
   public void shouldNormalizeGtinBeforeSearching() {
     TradeItem tradeItem = new TradeItemDataBuilder().build();
-    TradeItemSearchParams params = new TradeItemSearchParams(null, null, false, GTIN_13);
+    TradeItemSearchParams params = new TradeItemSearchParams(null, null, false, GTIN_13, null);
     when(tradeItemRepository.findByGtin(PADDED_GTIN_13)).thenReturn(Optional.of(tradeItem));
 
     Page<TradeItem> result = service.search(params, PAGEABLE);
@@ -151,7 +171,7 @@ public class TradeItemServiceTest {
 
   @Test
   public void shouldReturnEmptyPageWhenNoTradeItemIsRegisteredWithGtin() {
-    TradeItemSearchParams params = new TradeItemSearchParams(null, null, false, GTIN_14);
+    TradeItemSearchParams params = new TradeItemSearchParams(null, null, false, GTIN_14, null);
     when(tradeItemRepository.findByGtin(GTIN_14)).thenReturn(Optional.empty());
 
     Page<TradeItem> result = service.search(params, PAGEABLE);
@@ -163,7 +183,7 @@ public class TradeItemServiceTest {
 
   @Test
   public void shouldReturnEmptyPageWhenGtinCannotMatchAnyTradeItem() {
-    TradeItemSearchParams params = new TradeItemSearchParams(null, null, false, NOT_A_GTIN);
+    TradeItemSearchParams params = new TradeItemSearchParams(null, null, false, NOT_A_GTIN, null);
     when(tradeItemRepository.findByGtin(PADDED_NOT_A_GTIN)).thenReturn(Optional.empty());
 
     Page<TradeItem> result = service.search(params, PAGEABLE);
@@ -176,7 +196,7 @@ public class TradeItemServiceTest {
   public void shouldIgnoreOtherFiltersWhenGtinIsProvided() {
     TradeItem tradeItem = new TradeItemDataBuilder().build();
     TradeItemSearchParams params = new TradeItemSearchParams(
-        Collections.singleton(UUID.randomUUID()), "classification-1", true, GTIN_14);
+        Collections.singleton(UUID.randomUUID()), "classification-1", true, GTIN_14, null);
     when(tradeItemRepository.findByGtin(GTIN_14)).thenReturn(Optional.of(tradeItem));
 
     Page<TradeItem> result = service.search(params, PAGEABLE);
@@ -184,13 +204,13 @@ public class TradeItemServiceTest {
     assertEquals(1, result.getContent().size());
     verify(tradeItemRepository).findByGtin(GTIN_14);
     verify(tradeItemRepository, never()).findAllById(any());
-    verify(tradeItemRepository, never()).findByClassificationId(anyString());
+    verify(tradeItemRepository, never()).search(anyString(), anyBoolean(), any());
   }
 
   @Test
   public void shouldIgnoreBlankGtin() {
     TradeItem tradeItem = new TradeItemDataBuilder().build();
-    TradeItemSearchParams params = new TradeItemSearchParams(null, null, false, " ");
+    TradeItemSearchParams params = new TradeItemSearchParams(null, null, false, " ", null);
     Page<TradeItem> page = new PageImpl<>(Lists.newArrayList(tradeItem));
     when(tradeItemRepository.findAll(PAGEABLE)).thenReturn(page);
 
@@ -204,7 +224,7 @@ public class TradeItemServiceTest {
   @Test
   public void shouldReturnAllTradeItemsWhenNoParamsProvided() {
     TradeItem tradeItem = new TradeItemDataBuilder().build();
-    TradeItemSearchParams params = new TradeItemSearchParams(null, null, false, null);
+    TradeItemSearchParams params = new TradeItemSearchParams(null, null, false, null, null);
     Page<TradeItem> page = new PageImpl<>(Lists.newArrayList(tradeItem));
     when(tradeItemRepository.findAll(PAGEABLE)).thenReturn(page);
 

@@ -16,6 +16,9 @@
 package org.openlmis.referencedata.repository;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.singleton;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.emptyIterable;
 import static org.hamcrest.Matchers.hasItem;
@@ -30,7 +33,9 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
 
+import com.google.common.collect.Sets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Optional;
 import java.util.UUID;
 import javax.persistence.EntityManager;
@@ -58,6 +63,7 @@ public class TradeItemRepositoryIntegrationTest extends
   private static final String LEGACY_GTIN = "123456789";
   private static final String CLASS_SYS_1 = "classSys1";
   private static final String CLASS_ID_1 = "MDV1";
+  private static final String CID_1 = "CID1";
   private static final String NEW_CLASS_ID = "MDV9";
 
   private TradeItem tradeItem1;
@@ -92,7 +98,7 @@ public class TradeItemRepositoryIntegrationTest extends
   public void shouldFindByExactClassificationId() {
     setUpTradeItemsWithClassifications();
 
-    Iterable<TradeItem> result = repository.findByClassificationId("CID1");
+    Iterable<TradeItem> result = repository.findByClassificationId(CID_1);
     assertThat(result, iterableWithSize(2));
     assertThat(result, hasItems(tradeItem1, tradeItem3));
 
@@ -122,6 +128,46 @@ public class TradeItemRepositoryIntegrationTest extends
 
     result = repository.findByClassificationIdLike("X");
     assertThat(result, emptyIterable());
+  }
+
+  @Test
+  public void shouldSearchByManufacturerIds() {
+    final Manufacturer first = persistManufacturer();
+    final Manufacturer second = persistManufacturer();
+    setUpTradeItemsWithClassifications();
+    tradeItem1.assignManufacturer(first);
+    tradeItem2.assignManufacturer(second);
+    repository.saveAll(asList(tradeItem1, tradeItem2));
+
+    assertThat(repository.search(null, false, Sets.newHashSet(first.getId(), second.getId())),
+        containsInAnyOrder(tradeItem1, tradeItem2));
+    assertThat(repository.search(null, false, singleton(second.getId())), contains(tradeItem2));
+    assertThat(repository.search(null, false, singleton(UUID.randomUUID())), emptyIterable());
+  }
+
+  @Test
+  public void shouldCombineManufacturerAndClassificationId() {
+    final Manufacturer first = persistManufacturer();
+    setUpTradeItemsWithClassifications();
+    tradeItem1.assignManufacturer(first);
+    tradeItem2.assignManufacturer(first);
+    repository.saveAll(asList(tradeItem1, tradeItem2));
+
+    // CID1 is on items 1 and 3; the manufacturer is on items 1 and 2
+    assertThat(repository.search(CID_1, true, singleton(first.getId())), contains(tradeItem1));
+    assertThat(repository.search("ID", false, singleton(first.getId())),
+        containsInAnyOrder(tradeItem1, tradeItem2));
+    assertThat(repository.search("CID", false, singleton(first.getId())),
+        contains(tradeItem1));
+  }
+
+  @Test
+  public void shouldSearchByClassificationIdAlone() {
+    setUpTradeItemsWithClassifications();
+
+    assertThat(repository.search(CID_1, true, Collections.emptySet()),
+        containsInAnyOrder(tradeItem1, tradeItem3));
+    assertThat(repository.search("ID_3", false, null), contains(tradeItem2));
   }
 
   @Test(expected = DataIntegrityViolationException.class)
@@ -335,15 +381,19 @@ public class TradeItemRepositoryIntegrationTest extends
         .orElse(null);
   }
 
+  private Manufacturer persistManufacturer() {
+    return manufacturerRepository.saveAndFlush(new ManufacturerDataBuilder().buildAsNew());
+  }
+
   private void setUpTradeItemsWithClassifications() {
     tradeItem1 = generateInstance();
     tradeItem2 = generateInstance();
     tradeItem3 = generateInstance();
 
-    tradeItem1.assignCommodityType("cSysOne", "CID1");
+    tradeItem1.assignCommodityType("cSysOne", CID_1);
     tradeItem1.assignCommodityType("cSysTwo", "CID2");
     tradeItem2.assignCommodityType("cSysThree", "ID_3");
-    tradeItem3.assignCommodityType("cSysOne", "CID1");
+    tradeItem3.assignCommodityType("cSysOne", CID_1);
 
     repository.saveAll(asList(tradeItem1, tradeItem2, tradeItem3));
   }

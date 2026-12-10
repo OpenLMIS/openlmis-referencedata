@@ -32,4 +32,5 @@ public class TradeItemSearchParams {
   private String classificationId;
   private boolean fullMatch;
   private String gtin;
+  private Set<UUID> manufacturerId;
 }

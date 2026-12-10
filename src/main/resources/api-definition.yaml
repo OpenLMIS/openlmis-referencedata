@@ -919,7 +919,7 @@ resourceTypes:
                       schema: localizedErrorResponse
       get:
           is: [ secured, paginated ]
-          description: Retrieve trade items. Optionally filter by GTIN, by trade item IDs, or by the classification ID using either a full or partial match. The gtin filter takes precedence.
+          description: Retrieve trade items. Optionally filter by GTIN, by trade item IDs, by the classification ID using either a full or partial match, or by manufacturer IDs. The classification ID and manufacturer filters combine with AND; gtin, then id, take precedence over them.
           queryParameters:
               gtin:
                       displayName: gtin
@@ -933,7 +933,7 @@ resourceTypes:
                       required: false
                       repeat: true
               classificationId:
-                      displayName: classificaitonID
+                      displayName: classificationId
                       type: string
                       required: false
                       repeat: false
@@ -942,6 +942,12 @@ resourceTypes:
                       type: boolean
                       required: false
                       repeat: false
+              manufacturerId:
+                      displayName: manufacturerId
+                      description: ID of the manufacturer the trade items are linked to. Repeat it to match any of several.
+                      type: string
+                      required: false
+                      repeat: true
           responses:
               "200":
                   headers:

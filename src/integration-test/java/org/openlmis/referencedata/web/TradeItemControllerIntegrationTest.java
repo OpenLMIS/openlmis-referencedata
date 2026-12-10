@@ -23,6 +23,8 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Matchers.any;
+import static org.mockito.Matchers.eq;
+import static org.mockito.Matchers.isNull;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -38,6 +40,7 @@ import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.E
 import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_MANUFACTURER_INACTIVE;
 import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_MANUFACTURER_NAME_NOT_REGISTERED;
 
+import com.google.common.collect.Sets;
 import guru.nidi.ramltester.junit.RamlMatchers;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -438,7 +441,7 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
     List<TradeItem> items = asList(generateItem(one, GTIN_ONE),
         generateItem(two, GTIN_TWO));
 
-    when(tradeItemRepository.findByClassificationIdLike(CID)).thenReturn(items);
+    when(tradeItemRepository.search(CID, false, Collections.emptySet())).thenReturn(items);
 
     PageDto response = restAssured
         .given()
@@ -463,7 +466,7 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
     List<TradeItem> items = asList(generateItem(one, GTIN_ONE),
         generateItem(two, GTIN_TWO));
 
-    when(tradeItemRepository.findByClassificationId(CID)).thenReturn(items);
+    when(tradeItemRepository.search(CID, true, Collections.emptySet())).thenReturn(items);
 
     PageDto response = restAssured
         .given()
@@ -479,6 +482,27 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
     List<TradeItemDto> expected = newInstance(items);
     checkIfEquals(response, expected);
 
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldSearchTradeItemsByManufacturerId() {
+    List<TradeItem> items = asList(generateItem(one, GTIN_ONE), generateItem(two, GTIN_TWO));
+    when(tradeItemRepository.search(isNull(), eq(false),
+        eq(Sets.newHashSet(one.getId(), two.getId())))).thenReturn(items);
+
+    PageDto response = restAssured
+        .given()
+        .header(HttpHeaders.AUTHORIZATION, getTokenHeader())
+        .queryParam("manufacturerId", one.getId())
+        .queryParam("manufacturerId", two.getId())
+        .when()
+        .get(RESOURCE_URL)
+        .then()
+        .statusCode(200)
+        .extract().as(PageDto.class);
+
+    checkIfEquals(response, newInstance(items));
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
