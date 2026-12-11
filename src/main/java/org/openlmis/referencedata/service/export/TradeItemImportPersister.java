@@ -88,8 +88,13 @@ public class TradeItemImportPersister
     List<TradeItemCsvModel> importedDtos = fileHelper.readCsv(TradeItemCsvModel.class, dataStream);
 
     profiler.start("RESOLVE_REFERENCES");
-    final Map<TradeItemCsvModel, ResolvedRow> resolvedRows =
-        transactionUtils.runInOwnTransaction(() -> resolveAll(importedDtos));
+    final Map<TradeItemCsvModel, ResolvedRow> resolvedRows;
+    try {
+      resolvedRows = transactionUtils.runInOwnTransaction(() -> resolveAll(importedDtos));
+    } catch (NotFoundException ex) {
+      // a missing orderable or trade item makes the file invalid, as it did inside a batch
+      throw new ValidationMessageException(ex, ex.asMessage());
+    }
 
     profiler.start("CREATE_OR_UPDATE_SAVE_ALL");
     List<OrderableDto> result =

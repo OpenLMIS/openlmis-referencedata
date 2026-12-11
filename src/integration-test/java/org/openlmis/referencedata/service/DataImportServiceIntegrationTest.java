@@ -606,6 +606,17 @@ public class DataImportServiceIntegrationTest {
   }
 
   @Test
+  public void shouldRejectUnknownProductCodeAsInvalidFile()
+      throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+
+    assertTradeItemImportRejected(Arrays.asList(PRODUCT_CODE, MANUFACTURER_CODE), Arrays.asList(
+        Arrays.asList(ORDERABLE_CODE_3, itemManufacturer1.getCode()),
+        Arrays.asList(UNKNOWN, itemManufacturer1.getCode())),
+        "Orderable with code: " + UNKNOWN + " not found!");
+  }
+
+  @Test
   public void shouldRejectWholeFileBeforeChangingAnyRow()
       throws IOException, InterruptedException {
     setUpThreeOrderableTradeItemFixture();
