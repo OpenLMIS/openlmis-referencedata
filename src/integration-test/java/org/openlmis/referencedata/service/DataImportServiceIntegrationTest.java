@@ -617,6 +617,18 @@ public class DataImportServiceIntegrationTest {
   }
 
   @Test
+  public void shouldRejectMalformedTradeItemIdentifierAsInvalidFile()
+      throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+    createAndPersistOrderable(UNKNOWN, TEST_NAME, TEST_DISPENSABLE, Pair.of(TRADE_ITEM, "abc"));
+
+    assertTradeItemImportRejected(Arrays.asList(PRODUCT_CODE, MANUFACTURER_CODE), Arrays.asList(
+        Arrays.asList(ORDERABLE_CODE_3, itemManufacturer1.getCode()),
+        Arrays.asList(UNKNOWN, itemManufacturer1.getCode())),
+        "Could not find trade item with id: abc");
+  }
+
+  @Test
   public void shouldRejectWholeFileBeforeChangingAnyRow()
       throws IOException, InterruptedException {
     setUpThreeOrderableTradeItemFixture();

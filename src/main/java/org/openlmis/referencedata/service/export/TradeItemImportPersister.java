@@ -27,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import lombok.AllArgsConstructor;
@@ -92,7 +93,7 @@ public class TradeItemImportPersister
     try {
       resolvedRows = transactionUtils.runInOwnTransaction(() -> resolveAll(importedDtos));
     } catch (NotFoundException ex) {
-      // a missing orderable or trade item makes the file invalid, as it did inside a batch
+      // a missing orderable or trade item is a problem with the file, not a missing resource
       throw new ValidationMessageException(ex, ex.asMessage());
     }
 
@@ -267,8 +268,9 @@ public class TradeItemImportPersister
     }
 
     String tradeItemIdentifier = identifiers.get(TRADE_ITEM_IDENTIFIER_KEY);
-    return tradeItemRepository
-        .findById(UUID.fromString(tradeItemIdentifier))
+    UUID tradeItemId = toUuid(tradeItemIdentifier);
+    return Optional.ofNullable(tradeItemId)
+        .flatMap(tradeItemRepository::findById)
         .orElseThrow(
             () -> new NotFoundException(
                 "Could not find trade item with id: " + tradeItemIdentifier));
