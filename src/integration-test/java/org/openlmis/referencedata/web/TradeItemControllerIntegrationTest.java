@@ -268,6 +268,18 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
   }
 
   @Test
+  public void shouldLinkManufacturerByCode() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+    when(manufacturerRepository.findByCodeIgnoreCase("two")).thenReturn(Optional.of(two));
+
+    TradeItemDto response = putTradeItem(body(MANUFACTURER, body("id", null, "code", "two")));
+
+    assertEquals(two.getId(), response.getManufacturer().getId());
+    assertEquals(MANUFACTURER_TWO_NAME, response.getManufacturerOfTradeItem());
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
   public void shouldLinkManufacturerByNameForOldClients() {
     mockUserHasRight(ORDERABLES_MANAGE);
     when(manufacturerRepository.findByTrimmedName("  ONE ")).thenReturn(Optional.of(one));
