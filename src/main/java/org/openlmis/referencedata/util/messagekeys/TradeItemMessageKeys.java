@@ -32,6 +32,10 @@ public abstract class TradeItemMessageKeys extends MessageKeys {
       join(ERROR, MANUFACTURER, "idOrCode", REQUIRED);
   public static final String ERROR_MANUFACTURER_NAME_NOT_REGISTERED =
       join(ERROR, "manufacturerOfTradeItem", "notRegistered");
+  public static final String ERROR_GENERIC_PRODUCT_NOT_FOUND =
+      join(ERROR, "genericProduct", NOT_FOUND);
+  public static final String ERROR_GENERIC_PRODUCT_NOT_COMMODITY_TYPE =
+      join(ERROR, "genericProduct", "notCommodityType");
 
   public static final String ERROR_CLASSIFICATION_SYSTEM_REQUIRED =
       join(ERROR, CLASSIFICATION_SYSTEM, REQUIRED);

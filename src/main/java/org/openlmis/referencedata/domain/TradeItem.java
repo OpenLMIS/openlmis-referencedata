@@ -59,7 +59,24 @@ import org.openlmis.referencedata.dto.TradeItemManufacturerDto;
  */
 @NamedNativeQueries(
         @NamedNativeQuery(name = "TradeItem.findAllTradeItemCsvModels",
-                query = "select ti.manufactureroftradeitem, oio.code, ti.gtin \n"
+                query = "select ti.manufactureroftradeitem, oio.code, ti.gtin, \n"
+                        + "(select m.code from referencedata.manufacturers m \n"
+                        + "where m.id = ti.manufacturerid) as manufacturercode, \n"
+                        + "(select MIN(go.code) \n"
+                        + "from referencedata.trade_item_classifications c \n"
+                        + "inner join referencedata.commodity_types ct \n"
+                        + "on ct.classificationsystem = c.classificationsystem \n"
+                        + "and ct.classificationid = c.classificationid \n"
+                        + "inner join referencedata.orderable_identifiers goi \n"
+                        + "on goi.\"key\" = 'commodityType' \n"
+                        + "and goi.value = cast(ct.id as varchar) \n"
+                        + "inner join referencedata.orderables go \n"
+                        + "on go.id = goi.orderableid \n"
+                        + "and go.versionnumber = goi.orderableversionnumber \n"
+                        + "where c.tradeitemid = ti.id \n"
+                        + "and go.versionnumber = (select MAX(lo.versionnumber) \n"
+                        + "from referencedata.orderables lo where lo.id = go.id)) \n"
+                        + "as genericproductcode \n"
                         + "from referencedata.trade_items ti, \n"
                         + "(select oi.value, o.code, MAX(o.versionnumber) \n"
                         + "from referencedata.orderable_identifiers oi \n"
@@ -79,7 +96,9 @@ import org.openlmis.referencedata.dto.TradeItemManufacturerDto;
                                 @ColumnResult(name = "code", type = String.class),
                                 @ColumnResult(name = "manufacturerOfTradeItem",
                                         type = String.class),
-                                @ColumnResult(name = "gtin", type = String.class)
+                                @ColumnResult(name = "gtin", type = String.class),
+                                @ColumnResult(name = "manufacturerCode", type = String.class),
+                                @ColumnResult(name = "genericProductCode", type = String.class)
                         }
                 )
         )

@@ -63,8 +63,10 @@ public class TradeItemServiceTest {
 
   @Test
   public void shouldReturnAllTradeItemCsvModels() {
-    TradeItemCsvModel model1 = new TradeItemCsvModel("product-code-1", "manufacturer-1", null);
-    TradeItemCsvModel model2 = new TradeItemCsvModel("product-code-2", "manufacturer-2", null);
+    TradeItemCsvModel model1 =
+        new TradeItemCsvModel("product-code-1", "manufacturer-1", null, null, null);
+    TradeItemCsvModel model2 =
+        new TradeItemCsvModel("product-code-2", "manufacturer-2", null, null, null);
     List<TradeItemCsvModel> modelList = Lists.newArrayList(model1, model2);
     final int modelListSize = modelList.size();
     when(tradeItemRepository.findAllTradeItemCsvModels()).thenReturn(modelList);
