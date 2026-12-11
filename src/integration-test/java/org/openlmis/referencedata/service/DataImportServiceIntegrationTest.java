@@ -134,6 +134,7 @@ public class DataImportServiceIntegrationTest {
   private static final String ORDERABLE_CODE_1 = "0002-1975";
   private static final String ORDERABLE_CODE_2 = "0002-8400";
   private static final String ORDERABLE_CODE_3 = "0009-0050";
+  private static final String RENAMED_CODE = "0002-8401";
   private static final String ORDERABLE_NAME_1 = "Levonorgestrel";
   private static final String ORDERABLE_NAME_2 = "Glucagon";
   private static final String ORDERABLE_NAME_3 = "Medrol";
@@ -679,6 +680,32 @@ public class DataImportServiceIntegrationTest {
         Arrays.asList(ORDERABLE_CODE_2, ITEM_MANUFACTURER_2, GTIN_13)));
 
     assertEquals(GTIN_13_PADDED, fetchImportedTradeItem(ORDERABLE_CODE_2).getGtin().getGtin());
+  }
+
+  @Test
+  public void shouldReimportTradeItemExportedUnderTwoProductCodes()
+      throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+    final Orderable firstVersion = fetchImportedOrderable(ORDERABLE_CODE_2);
+    TradeItem stored = fetchImportedTradeItem(ORDERABLE_CODE_2);
+    stored.setGtin(new Gtin(GTIN_13));
+    tradeItemRepository.saveAndFlush(stored);
+    Orderable renamedVersion = new OrderableDataBuilder()
+        .withProductCode(Code.code(RENAMED_CODE))
+        .withFullProductName(TEST_NAME)
+        .withDispensable(TEST_DISPENSABLE)
+        .withVersionNumber(firstVersion.getVersionNumber() + 1)
+        .withIdentifier(TRADE_ITEM, stored.getId().toString())
+        .buildAsNew();
+    renamedVersion.setId(firstVersion.getId());
+    orderableRepository.saveAndFlush(renamedVersion);
+    final String exported = exportTradeItemCsv();
+    assertTrue(exportedLine(exported, ORDERABLE_CODE_2).contains(GTIN_13_PADDED));
+    assertTrue(exportedLine(exported, RENAMED_CODE).contains(GTIN_13_PADDED));
+
+    dataImportService.importData(zip(TRADE_ITEM_FILE, exported), profiler);
+
+    assertEquals(exported, exportTradeItemCsv());
   }
 
   @Test
