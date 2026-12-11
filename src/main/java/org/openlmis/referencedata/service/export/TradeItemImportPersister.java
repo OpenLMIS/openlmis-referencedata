@@ -147,8 +147,13 @@ public class TradeItemImportPersister
     for (TradeItemCsvModel dto : dtoList) {
       TradeItem current = findCurrentTradeItem(findOrderable(dto.getCode()));
       verifyGtin(dto.getGtin(), current, gtinHolders);
-      Manufacturer manufacturer = manufacturerResolver.resolve(null, dto.getManufacturerCode(),
-          dto.getManufacturerOfTradeItem(), current == null ? null : current.getManufacturer());
+      Manufacturer currentManufacturer = current == null ? null : current.getManufacturer();
+      // empty manufacturer columns keep the link, as an empty gtin keeps the GTIN
+      Manufacturer manufacturer = StringUtils.isBlank(dto.getManufacturerCode())
+          && StringUtils.isBlank(dto.getManufacturerOfTradeItem())
+          ? currentManufacturer
+          : manufacturerResolver.resolve(null, dto.getManufacturerCode(),
+              dto.getManufacturerOfTradeItem(), currentManufacturer);
       resolved.put(dto, new ResolvedRow(
           manufacturer == null ? null : manufacturer.getId(),
           resolveCommodityTypeId(dto.getGenericProductCode())));

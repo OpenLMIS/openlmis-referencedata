@@ -544,16 +544,30 @@ public class DataImportServiceIntegrationTest {
   }
 
   @Test
-  public void shouldClearManufacturerWhenRowHasNeither() throws IOException, InterruptedException {
+  public void shouldKeepManufacturerWhenRowHasNeither() throws IOException, InterruptedException {
     setUpThreeOrderableTradeItemFixture();
 
     importTradeItems(
         Arrays.asList(PRODUCT_CODE, MANUFACTURER_OF_TRADE_ITEM, MANUFACTURER_CODE),
         singletonList(Arrays.asList(ORDERABLE_CODE_2, "", "")));
 
-    TradeItem tradeItem = fetchImportedTradeItem(ORDERABLE_CODE_2);
-    assertNull(tradeItem.getManufacturer());
-    assertNull(tradeItem.getManufacturerOfTradeItem());
+    assertLinked(ORDERABLE_CODE_2, testManufacturer);
+  }
+
+  @Test
+  public void shouldKeepManufacturerWhenFileHasNoManufacturerColumns()
+      throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+
+    importTradeItems(Arrays.asList(PRODUCT_CODE, "gtin"), Arrays.asList(
+        Arrays.asList(ORDERABLE_CODE_2, GTIN_13),
+        Arrays.asList(ORDERABLE_CODE_3, GTIN_8)));
+
+    assertLinked(ORDERABLE_CODE_2, testManufacturer);
+    assertEquals(GTIN_13_PADDED, fetchImportedTradeItem(ORDERABLE_CODE_2).getGtin().getGtin());
+    TradeItem created = fetchImportedTradeItem(ORDERABLE_CODE_3);
+    assertNull(created.getManufacturer());
+    assertNull(created.getManufacturerOfTradeItem());
   }
 
   @Test
