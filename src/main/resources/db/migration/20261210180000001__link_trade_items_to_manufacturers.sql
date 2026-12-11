@@ -2,9 +2,9 @@
 -- manufacturers that do not exist yet. Only unlinked rows are touched, so it can run again.
 
 UPDATE referencedata.trade_items
-SET manufactureroftradeitem = NULLIF(BTRIM(manufactureroftradeitem, E' \t\r\n'), '')
+SET manufactureroftradeitem = NULL
 WHERE manufacturerid IS NULL
-    AND BTRIM(manufactureroftradeitem, E' \t\r\n') = '';
+    AND LENGTH(BTRIM(manufactureroftradeitem, E' \t\r\n')) = 0;
 
 DO $$
 DECLARE
