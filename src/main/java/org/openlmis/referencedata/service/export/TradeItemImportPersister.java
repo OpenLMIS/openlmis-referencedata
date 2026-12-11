@@ -21,6 +21,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -28,6 +29,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import lombok.AllArgsConstructor;
@@ -138,13 +140,15 @@ public class TradeItemImportPersister
   }
 
   /**
-   * Resolves the orderable, the manufacturer and the generic product of every row before anything
-   * is saved, so that one bad row rejects the whole file.
+   * Resolves the orderable, the manufacturer and the generic product of every row, and checks its
+   * GTIN, before anything is saved, so that one bad row rejects the whole file.
    */
   private Map<TradeItemCsvModel, ResolvedRow> resolveAll(List<TradeItemCsvModel> dtoList) {
     Map<TradeItemCsvModel, ResolvedRow> resolved = new IdentityHashMap<>();
+    Set<String> gtinsInFile = new HashSet<>();
     for (TradeItemCsvModel dto : dtoList) {
       TradeItem current = findCurrentTradeItem(findOrderable(dto.getCode()));
+      verifyGtin(dto.getGtin(), current, gtinsInFile);
       Manufacturer manufacturer = manufacturerResolver.resolve(null, dto.getManufacturerCode(),
           dto.getManufacturerOfTradeItem(), current == null ? null : current.getManufacturer());
       resolved.put(dto, new ResolvedRow(
@@ -152,6 +156,23 @@ public class TradeItemImportPersister
           resolveCommodityTypeId(dto.getGenericProductCode())));
     }
     return resolved;
+  }
+
+  /**
+   * Rejects an invalid GTIN, one given twice in the file, or one another trade item holds. Moving a
+   * GTIN between trade items takes two imports: the unique constraint is checked row by row.
+   */
+  private void verifyGtin(String value, TradeItem current, Set<String> gtinsInFile) {
+    if (value == null) {
+      return;
+    }
+    String gtin = new Gtin(value).getGtin();
+    boolean heldByAnother = tradeItemRepository.findByGtin(gtin)
+        .filter(holder -> current == null || !holder.getId().equals(current.getId()))
+        .isPresent();
+    if (!gtinsInFile.add(gtin) || heldByAnother) {
+      throw new ValidationMessageException(TradeItemMessageKeys.ERROR_GTIN_DUPLICATED);
+    }
   }
 
   private UUID resolveCommodityTypeId(String genericProductCode) {

@@ -26,6 +26,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_GENERIC_PRODUCT_NOT_COMMODITY_TYPE;
 import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_GENERIC_PRODUCT_NOT_FOUND;
+import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_GTIN_DUPLICATED;
+import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_GTIN_INVALID_LENGTH;
 import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_MANUFACTURER_NAME_NOT_REGISTERED;
 import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_MANUFACTURER_NOT_FOUND;
 
@@ -626,6 +628,57 @@ public class DataImportServiceIntegrationTest {
         Arrays.asList(ORDERABLE_CODE_3, itemManufacturer1.getCode()),
         Arrays.asList(UNKNOWN, itemManufacturer1.getCode())),
         "Could not find trade item with id: abc");
+  }
+
+  @Test
+  public void shouldRejectInvalidGtinBeforeChangingAnyRow()
+      throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+
+    assertTradeItemImportRejected(
+        Arrays.asList(PRODUCT_CODE, MANUFACTURER_CODE, "gtin"), Arrays.asList(
+            Arrays.asList(ORDERABLE_CODE_2, itemManufacturer1.getCode(), ""),
+            Arrays.asList(ORDERABLE_CODE_3, itemManufacturer1.getCode(), "123")),
+        ERROR_GTIN_INVALID_LENGTH);
+
+    assertLinked(ORDERABLE_CODE_2, testManufacturer);
+  }
+
+  @Test
+  public void shouldRejectGtinDuplicatedWithinFile() throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+
+    assertTradeItemImportRejected(TRADE_ITEM_GTIN_HEADERS, Arrays.asList(
+        Arrays.asList(ORDERABLE_CODE_2, ITEM_MANUFACTURER_2, GTIN_13),
+        Arrays.asList(ORDERABLE_CODE_3, ITEM_MANUFACTURER_3, GTIN_13_PADDED)),
+        ERROR_GTIN_DUPLICATED);
+
+    assertNull(fetchImportedTradeItem(ORDERABLE_CODE_2).getGtin());
+  }
+
+  @Test
+  public void shouldRejectGtinHeldByAnotherTradeItem() throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+    TradeItem holder = fetchImportedTradeItem(ORDERABLE_CODE_2);
+    holder.setGtin(new Gtin(GTIN_13));
+    tradeItemRepository.saveAndFlush(holder);
+
+    assertTradeItemImportRejected(TRADE_ITEM_GTIN_HEADERS, singletonList(
+        Arrays.asList(ORDERABLE_CODE_3, ITEM_MANUFACTURER_3, GTIN_13)),
+        ERROR_GTIN_DUPLICATED);
+  }
+
+  @Test
+  public void shouldKeepOwnGtinOnReimport() throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+    TradeItem stored = fetchImportedTradeItem(ORDERABLE_CODE_2);
+    stored.setGtin(new Gtin(GTIN_13));
+    tradeItemRepository.saveAndFlush(stored);
+
+    importTradeItems(TRADE_ITEM_GTIN_HEADERS, singletonList(
+        Arrays.asList(ORDERABLE_CODE_2, ITEM_MANUFACTURER_2, GTIN_13)));
+
+    assertEquals(GTIN_13_PADDED, fetchImportedTradeItem(ORDERABLE_CODE_2).getGtin().getGtin());
   }
 
   @Test
