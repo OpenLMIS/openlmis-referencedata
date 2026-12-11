@@ -15,6 +15,8 @@
 
 package org.openlmis.referencedata.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonSetter;
 import java.util.LinkedList;
 import java.util.List;
 import lombok.EqualsAndHashCode;
@@ -28,6 +30,22 @@ import org.openlmis.referencedata.domain.TradeItem;
 public class TradeItemDto extends BaseDto implements TradeItem.Importer, TradeItem.Exporter {
 
   private String manufacturerOfTradeItem;
+
+  private TradeItemManufacturerDto manufacturer;
+
+  /**
+   * Whether the request named a manufacturer at all, as an explicit null clears it while an
+   * absent one lets manufacturerOfTradeItem be resolved by name.
+   */
+  @JsonIgnore
+  @EqualsAndHashCode.Exclude
+  private boolean manufacturerPresent;
+
+  @JsonSetter("manufacturer")
+  public void setManufacturer(TradeItemManufacturerDto manufacturer) {
+    this.manufacturer = manufacturer;
+    this.manufacturerPresent = true;
+  }
 
   private List<TradeItemClassificationDto> classifications;
 

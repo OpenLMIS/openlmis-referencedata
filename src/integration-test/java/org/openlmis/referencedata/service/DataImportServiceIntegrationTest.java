@@ -15,25 +15,38 @@
 
 package org.openlmis.referencedata.service;
 
+import static java.util.Collections.singletonList;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_GENERIC_PRODUCT_NOT_COMMODITY_TYPE;
+import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_GENERIC_PRODUCT_NOT_FOUND;
+import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_GTIN_DUPLICATED;
+import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_GTIN_INVALID_LENGTH;
+import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_MANUFACTURER_NAME_NOT_REGISTERED;
+import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_MANUFACTURER_NOT_FOUND;
 
+import com.google.common.collect.ImmutableMap;
 import com.google.common.util.concurrent.MoreExecutors;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 import javax.transaction.Transactional;
 import org.apache.commons.csv.CSVFormat;
@@ -48,8 +61,10 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.openlmis.referencedata.Application;
 import org.openlmis.referencedata.domain.Code;
+import org.openlmis.referencedata.domain.CommodityType;
 import org.openlmis.referencedata.domain.Dispensable;
 import org.openlmis.referencedata.domain.Gtin;
+import org.openlmis.referencedata.domain.Manufacturer;
 import org.openlmis.referencedata.domain.Orderable;
 import org.openlmis.referencedata.domain.OrderableDisplayCategory;
 import org.openlmis.referencedata.domain.Program;
@@ -58,21 +73,28 @@ import org.openlmis.referencedata.domain.TradeItem;
 import org.openlmis.referencedata.dto.DispensableDto;
 import org.openlmis.referencedata.dto.ImportResponseDto;
 import org.openlmis.referencedata.dto.TradeItemCsvModel;
+import org.openlmis.referencedata.exception.ValidationMessageException;
+import org.openlmis.referencedata.repository.CommodityTypeRepository;
+import org.openlmis.referencedata.repository.ManufacturerRepository;
 import org.openlmis.referencedata.repository.OrderableDisplayCategoryRepository;
 import org.openlmis.referencedata.repository.OrderableRepository;
 import org.openlmis.referencedata.repository.ProgramOrderableRepository;
 import org.openlmis.referencedata.repository.ProgramRepository;
 import org.openlmis.referencedata.repository.TradeItemRepository;
+import org.openlmis.referencedata.service.export.DataExportService;
 import org.openlmis.referencedata.service.export.DataImportService;
 import org.openlmis.referencedata.service.export.OrderableImportPersister;
 import org.openlmis.referencedata.service.export.ProgramOrderableImportPersister;
 import org.openlmis.referencedata.service.export.TradeItemImportPersister;
+import org.openlmis.referencedata.testbuilder.CommodityTypeDataBuilder;
+import org.openlmis.referencedata.testbuilder.ManufacturerDataBuilder;
 import org.openlmis.referencedata.testbuilder.OrderableDataBuilder;
 import org.openlmis.referencedata.testbuilder.OrderableDisplayCategoryDataBuilder;
 import org.openlmis.referencedata.testbuilder.ProgramDataBuilder;
 import org.openlmis.referencedata.testbuilder.ProgramOrderableDataBuilder;
 import org.openlmis.referencedata.testbuilder.TradeItemDataBuilder;
 import org.openlmis.referencedata.util.TransactionUtils;
+import org.openlmis.referencedata.web.export.DataExportParams;
 import org.slf4j.profiler.Profiler;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -93,8 +115,12 @@ public class DataImportServiceIntegrationTest {
   private static final String PROGRAM_ORDERABLES_FILE = "programOrderable.csv";
   private static final String TRADE_ITEM_FILE = "tradeItem.csv";
 
+  private static final String PRODUCT_CODE = "productCode";
+  private static final String MANUFACTURER_OF_TRADE_ITEM = "manufacturerOfTradeItem";
+  private static final String TEST_ZIP = "test.zip";
+
   private static final List<String> ORDERABLE_CORRECT_HEADERS = Arrays.asList(
-      "productCode", "name", "description", "packRoundingThreshold",
+      PRODUCT_CODE, "name", "description", "packRoundingThreshold",
       "packSize", "roundToZero", "dispensable");
 
   private static final List<String> PROGRAM_ORDERABLE_CORRECT_HEADERS = Arrays.asList(
@@ -102,12 +128,13 @@ public class DataImportServiceIntegrationTest {
       "category", "fullSupply", "displayOrder", "pricePerPack");
 
   private static final List<String> TRADE_ITEM_CORRECT_HEADERS = Arrays.asList(
-      "productCode", "manufacturerOfTradeItem");
+      PRODUCT_CODE, MANUFACTURER_OF_TRADE_ITEM);
 
   private static final String TEST_NAME = "test-name";
   private static final String ORDERABLE_CODE_1 = "0002-1975";
   private static final String ORDERABLE_CODE_2 = "0002-8400";
   private static final String ORDERABLE_CODE_3 = "0009-0050";
+  private static final String RENAMED_CODE = "0002-8401";
   private static final String ORDERABLE_NAME_1 = "Levonorgestrel";
   private static final String ORDERABLE_NAME_2 = "Glucagon";
   private static final String ORDERABLE_NAME_3 = "Medrol";
@@ -150,6 +177,11 @@ public class DataImportServiceIntegrationTest {
   private static final String ITEM_MANUFACTURER_2 = "Scandinavian Formulas";
   private static final String ITEM_MANUFACTURER_3 = "Merck";
   private static final String TRADE_ITEM = "tradeItem";
+  private static final String MANUFACTURER_CODE = "manufacturerCode";
+  private static final String GENERIC_PRODUCT_CODE = "genericProductCode";
+  private static final String GENERIC_CODE_1 = "G-0001";
+  private static final String GENERIC_CODE_2 = "G-0002";
+  private static final String UNKNOWN = "NO-SUCH-CODE";
   private static final String COMMODITY_TYPE = "commodityType";
 
   private static final List<List<String>> ORDERABLE_CORRECT_RECORDS = Arrays.asList(
@@ -199,7 +231,7 @@ public class DataImportServiceIntegrationTest {
   private static final String GTIN_8 = "96385074";
   private static final String GTIN_8_PADDED = "00000096385074";
   private static final List<String> TRADE_ITEM_GTIN_HEADERS = Arrays.asList(
-      "productCode", "manufacturerOfTradeItem", "gtin");
+      PRODUCT_CODE, MANUFACTURER_OF_TRADE_ITEM, "gtin");
   private static final List<List<String>> TRADE_ITEM_GTIN_RECORDS = Arrays.asList(
       Arrays.asList(ORDERABLE_CODE_1, ITEM_MANUFACTURER_1, GTIN_13),
       Arrays.asList(ORDERABLE_CODE_2, ITEM_MANUFACTURER_2, GTIN_8),
@@ -207,6 +239,10 @@ public class DataImportServiceIntegrationTest {
   );
 
   private Program persistedProgram;
+  private Manufacturer testManufacturer;
+  private Manufacturer itemManufacturer1;
+  private Manufacturer itemManufacturer2;
+  private Manufacturer itemManufacturer3;
   private OrderableDisplayCategory persistedOrderableDisplayCategory;
 
   @Rule
@@ -231,6 +267,15 @@ public class DataImportServiceIntegrationTest {
   private TradeItemRepository tradeItemRepository;
 
   @Autowired
+  private ManufacturerRepository manufacturerRepository;
+
+  @Autowired
+  private CommodityTypeRepository commodityTypeRepository;
+
+  @Autowired
+  private DataExportService dataExportService;
+
+  @Autowired
   private OrderableImportPersister orderableImportPersister;
 
   @Autowired
@@ -251,6 +296,10 @@ public class DataImportServiceIntegrationTest {
     persistedProgram = createAndPersistProgram(PROGRAM_CODE);
     persistedOrderableDisplayCategory =
         createAndPersistOrderableDisplayCategory(ORDERABLE_DISPLAY_CATEGORY);
+    testManufacturer = createAndPersistManufacturer(TEST_MANUFACTURER);
+    itemManufacturer1 = createAndPersistManufacturer(ITEM_MANUFACTURER_1);
+    itemManufacturer2 = createAndPersistManufacturer(ITEM_MANUFACTURER_2);
+    itemManufacturer3 = createAndPersistManufacturer(ITEM_MANUFACTURER_3);
 
     when(profiler.startNested(anyString())).thenReturn(profiler);
     when(transactionUtils.runInOwnTransaction(any(Supplier.class)))
@@ -390,18 +439,21 @@ public class DataImportServiceIntegrationTest {
     assertEquals(importedOrderable1.getTradeItemIdentifier(),
         importedTradeItem1.getId().toString());
     assertEquals(importedTradeItem1.getManufacturerOfTradeItem(), ITEM_MANUFACTURER_1);
+    assertEquals(itemManufacturer1.getId(), importedTradeItem1.getManufacturer().getId());
 
     // then check if orderable with existing trade item was updated
     assertTrue(importedOrderable2.getIdentifiers().containsKey(TRADE_ITEM));
     assertEquals(importedOrderable2.getTradeItemIdentifier(),
         importedTradeItem2.getId().toString());
     assertEquals(importedTradeItem2.getManufacturerOfTradeItem(), ITEM_MANUFACTURER_2);
+    assertEquals(itemManufacturer2.getId(), importedTradeItem2.getManufacturer().getId());
 
     // then check if orderable without any identifiers was updated
     assertTrue(importedOrderable3.getIdentifiers().containsKey(TRADE_ITEM));
     assertEquals(importedOrderable3.getTradeItemIdentifier(),
         importedTradeItem3.getId().toString());
     assertEquals(importedTradeItem3.getManufacturerOfTradeItem(), ITEM_MANUFACTURER_3);
+    assertEquals(itemManufacturer3.getId(), importedTradeItem3.getManufacturer().getId());
   }
 
   @Test
@@ -435,10 +487,307 @@ public class DataImportServiceIntegrationTest {
   }
 
   @Test
+  public void shouldRejectUnregisteredManufacturerNameInCsv()
+      throws IOException, InterruptedException {
+    // given
+    setUpThreeOrderableTradeItemFixture();
+    MockMultipartFile multipartFile = createZippedCsv(
+        Arrays.asList(Arrays.asList(ORDERABLE_CODE_3, "Not Registered Ltd")),
+        TRADE_ITEM_CORRECT_HEADERS, TRADE_ITEM_FILE);
+
+    // when
+    try {
+      dataImportService.importData(multipartFile, profiler);
+      fail("Expected the import to be rejected");
+    } catch (ValidationMessageException ex) {
+      // then
+      assertEquals(ERROR_MANUFACTURER_NAME_NOT_REGISTERED, ex.asMessage().getKey());
+    }
+    assertNull(fetchImportedOrderable(ORDERABLE_CODE_3).getTradeItemIdentifier());
+  }
+
+  @Test
+  public void shouldImportTradeItemByManufacturerCode() throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+
+    importTradeItems(Arrays.asList(PRODUCT_CODE, MANUFACTURER_CODE), Arrays.asList(
+        Arrays.asList(ORDERABLE_CODE_1, itemManufacturer1.getCode().toLowerCase(Locale.ENGLISH)),
+        Arrays.asList(ORDERABLE_CODE_2, itemManufacturer2.getCode()),
+        Arrays.asList(ORDERABLE_CODE_3, itemManufacturer3.getCode())));
+
+    assertLinked(ORDERABLE_CODE_1, itemManufacturer1);
+    assertLinked(ORDERABLE_CODE_2, itemManufacturer2);
+    assertLinked(ORDERABLE_CODE_3, itemManufacturer3);
+  }
+
+  @Test
+  public void shouldPreferManufacturerCodeOverName() throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+
+    importTradeItems(
+        Arrays.asList(PRODUCT_CODE, MANUFACTURER_OF_TRADE_ITEM, MANUFACTURER_CODE),
+        singletonList(Arrays.asList(ORDERABLE_CODE_2, ITEM_MANUFACTURER_2,
+            itemManufacturer1.getCode())));
+
+    assertLinked(ORDERABLE_CODE_2, itemManufacturer1);
+  }
+
+  @Test
+  public void shouldImportOldFileByManufacturerName() throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+
+    importTradeItems(TRADE_ITEM_GTIN_HEADERS, TRADE_ITEM_GTIN_RECORDS);
+
+    assertLinked(ORDERABLE_CODE_1, itemManufacturer1);
+    assertLinked(ORDERABLE_CODE_2, itemManufacturer2);
+    assertLinked(ORDERABLE_CODE_3, itemManufacturer3);
+  }
+
+  @Test
+  public void shouldKeepManufacturerWhenRowHasNeither() throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+
+    importTradeItems(
+        Arrays.asList(PRODUCT_CODE, MANUFACTURER_OF_TRADE_ITEM, MANUFACTURER_CODE),
+        singletonList(Arrays.asList(ORDERABLE_CODE_2, "", "")));
+
+    assertLinked(ORDERABLE_CODE_2, testManufacturer);
+  }
+
+  @Test
+  public void shouldKeepManufacturerWhenFileHasNoManufacturerColumns()
+      throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+
+    importTradeItems(Arrays.asList(PRODUCT_CODE, "gtin"), Arrays.asList(
+        Arrays.asList(ORDERABLE_CODE_2, GTIN_13),
+        Arrays.asList(ORDERABLE_CODE_3, GTIN_8)));
+
+    assertLinked(ORDERABLE_CODE_2, testManufacturer);
+    assertEquals(GTIN_13_PADDED, fetchImportedTradeItem(ORDERABLE_CODE_2).getGtin().getGtin());
+    TradeItem created = fetchImportedTradeItem(ORDERABLE_CODE_3);
+    assertNull(created.getManufacturer());
+    assertNull(created.getManufacturerOfTradeItem());
+  }
+
+  @Test
+  public void shouldAssignCommodityTypeFromGenericProductCode()
+      throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+    final CommodityType commodityType = persistCommodityType();
+    createGenericProduct(GENERIC_CODE_1, commodityType);
+
+    importTradeItems(Arrays.asList(PRODUCT_CODE, GENERIC_PRODUCT_CODE),
+        singletonList(Arrays.asList(ORDERABLE_CODE_3, GENERIC_CODE_1)));
+
+    assertEquals(commodityType.getClassificationId(),
+        classificationId(fetchImportedTradeItem(ORDERABLE_CODE_3),
+            commodityType.getClassificationSystem()));
+  }
+
+  @Test
+  public void shouldKeepClassificationsWhenGenericProductCodeEmpty()
+      throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+    TradeItem stored = fetchImportedTradeItem(ORDERABLE_CODE_2);
+    stored.assignCommodityType("cSys", "cId");
+    tradeItemRepository.saveAndFlush(stored);
+
+    importTradeItems(Arrays.asList(PRODUCT_CODE, MANUFACTURER_OF_TRADE_ITEM),
+        singletonList(Arrays.asList(ORDERABLE_CODE_2, TEST_MANUFACTURER)));
+    importTradeItems(
+        Arrays.asList(PRODUCT_CODE, MANUFACTURER_OF_TRADE_ITEM, GENERIC_PRODUCT_CODE),
+        singletonList(Arrays.asList(ORDERABLE_CODE_2, TEST_MANUFACTURER, "")));
+
+    TradeItem result = fetchImportedTradeItem(ORDERABLE_CODE_2);
+    assertEquals(1, result.getClassifications().size());
+    assertEquals("cId", classificationId(result, "cSys"));
+  }
+
+  @Test
+  public void shouldRejectUnknownGenericProductCode() throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+
+    assertTradeItemImportRejected(Arrays.asList(PRODUCT_CODE, GENERIC_PRODUCT_CODE),
+        singletonList(Arrays.asList(ORDERABLE_CODE_3, UNKNOWN)), ERROR_GENERIC_PRODUCT_NOT_FOUND);
+  }
+
+  @Test
+  public void shouldRejectNonGenericProductCode() throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+
+    // the orderable with ORDERABLE_CODE_2 carries a trade item, not a commodity type
+    assertTradeItemImportRejected(Arrays.asList(PRODUCT_CODE, GENERIC_PRODUCT_CODE),
+        singletonList(Arrays.asList(ORDERABLE_CODE_3, ORDERABLE_CODE_2)),
+        ERROR_GENERIC_PRODUCT_NOT_COMMODITY_TYPE);
+  }
+
+  @Test
+  public void shouldRejectUnknownProductCodeAsInvalidFile()
+      throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+
+    assertTradeItemImportRejected(Arrays.asList(PRODUCT_CODE, MANUFACTURER_CODE), Arrays.asList(
+        Arrays.asList(ORDERABLE_CODE_3, itemManufacturer1.getCode()),
+        Arrays.asList(UNKNOWN, itemManufacturer1.getCode())),
+        "Orderable with code: " + UNKNOWN + " not found!");
+  }
+
+  @Test
+  public void shouldRejectMalformedTradeItemIdentifierAsInvalidFile()
+      throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+    createAndPersistOrderable(UNKNOWN, TEST_NAME, TEST_DISPENSABLE, Pair.of(TRADE_ITEM, "abc"));
+
+    assertTradeItemImportRejected(Arrays.asList(PRODUCT_CODE, MANUFACTURER_CODE), Arrays.asList(
+        Arrays.asList(ORDERABLE_CODE_3, itemManufacturer1.getCode()),
+        Arrays.asList(UNKNOWN, itemManufacturer1.getCode())),
+        "Could not find trade item with id: abc");
+  }
+
+  @Test
+  public void shouldRejectInvalidGtinBeforeChangingAnyRow()
+      throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+
+    assertTradeItemImportRejected(
+        Arrays.asList(PRODUCT_CODE, MANUFACTURER_CODE, "gtin"), Arrays.asList(
+            Arrays.asList(ORDERABLE_CODE_2, itemManufacturer1.getCode(), ""),
+            Arrays.asList(ORDERABLE_CODE_3, itemManufacturer1.getCode(), "123")),
+        ERROR_GTIN_INVALID_LENGTH);
+
+    assertLinked(ORDERABLE_CODE_2, testManufacturer);
+  }
+
+  @Test
+  public void shouldRejectGtinDuplicatedWithinFile() throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+
+    assertTradeItemImportRejected(TRADE_ITEM_GTIN_HEADERS, Arrays.asList(
+        Arrays.asList(ORDERABLE_CODE_2, ITEM_MANUFACTURER_2, GTIN_13),
+        Arrays.asList(ORDERABLE_CODE_3, ITEM_MANUFACTURER_3, GTIN_13_PADDED)),
+        ERROR_GTIN_DUPLICATED);
+
+    assertNull(fetchImportedTradeItem(ORDERABLE_CODE_2).getGtin());
+  }
+
+  @Test
+  public void shouldRejectGtinHeldByAnotherTradeItem() throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+    TradeItem holder = fetchImportedTradeItem(ORDERABLE_CODE_2);
+    holder.setGtin(new Gtin(GTIN_13));
+    tradeItemRepository.saveAndFlush(holder);
+
+    assertTradeItemImportRejected(TRADE_ITEM_GTIN_HEADERS, singletonList(
+        Arrays.asList(ORDERABLE_CODE_3, ITEM_MANUFACTURER_3, GTIN_13)),
+        ERROR_GTIN_DUPLICATED);
+  }
+
+  @Test
+  public void shouldKeepOwnGtinOnReimport() throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+    TradeItem stored = fetchImportedTradeItem(ORDERABLE_CODE_2);
+    stored.setGtin(new Gtin(GTIN_13));
+    tradeItemRepository.saveAndFlush(stored);
+
+    importTradeItems(TRADE_ITEM_GTIN_HEADERS, singletonList(
+        Arrays.asList(ORDERABLE_CODE_2, ITEM_MANUFACTURER_2, GTIN_13)));
+
+    assertEquals(GTIN_13_PADDED, fetchImportedTradeItem(ORDERABLE_CODE_2).getGtin().getGtin());
+  }
+
+  @Test
+  public void shouldReimportTradeItemExportedUnderTwoProductCodes()
+      throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+    final Orderable firstVersion = fetchImportedOrderable(ORDERABLE_CODE_2);
+    TradeItem stored = fetchImportedTradeItem(ORDERABLE_CODE_2);
+    stored.setGtin(new Gtin(GTIN_13));
+    tradeItemRepository.saveAndFlush(stored);
+    Orderable renamedVersion = new OrderableDataBuilder()
+        .withProductCode(Code.code(RENAMED_CODE))
+        .withFullProductName(TEST_NAME)
+        .withDispensable(TEST_DISPENSABLE)
+        .withVersionNumber(firstVersion.getVersionNumber() + 1)
+        .withIdentifier(TRADE_ITEM, stored.getId().toString())
+        .buildAsNew();
+    renamedVersion.setId(firstVersion.getId());
+    orderableRepository.saveAndFlush(renamedVersion);
+    final String exported = exportTradeItemCsv();
+    assertTrue(exportedLine(exported, ORDERABLE_CODE_2).contains(GTIN_13_PADDED));
+    assertTrue(exportedLine(exported, RENAMED_CODE).contains(GTIN_13_PADDED));
+
+    dataImportService.importData(zip(TRADE_ITEM_FILE, exported), profiler);
+
+    assertEquals(exported, exportTradeItemCsv());
+  }
+
+  @Test
+  public void shouldRejectWholeFileBeforeChangingAnyRow()
+      throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+
+    // rows are processed in product code order, so the valid row comes first
+    assertTradeItemImportRejected(Arrays.asList(PRODUCT_CODE, MANUFACTURER_CODE), Arrays.asList(
+        Arrays.asList(ORDERABLE_CODE_2, itemManufacturer1.getCode()),
+        Arrays.asList(ORDERABLE_CODE_3, UNKNOWN)), ERROR_MANUFACTURER_NOT_FOUND);
+
+    assertLinked(ORDERABLE_CODE_2, testManufacturer);
+  }
+
+  @Test
+  public void shouldExportManufacturerCodeAndGenericProductCode() throws IOException {
+    setUpLinkedAndClassifiedTradeItem();
+
+    String csv = exportTradeItemCsv();
+
+    assertTrue(csv.startsWith(
+        "productCode,manufacturerOfTradeItem,gtin,manufacturerCode,genericProductCode\n"));
+    assertEquals(String.join(",", ORDERABLE_CODE_2, ITEM_MANUFACTURER_1, "",
+        itemManufacturer1.getCode(), GENERIC_CODE_1), exportedLine(csv, ORDERABLE_CODE_2));
+  }
+
+  @Test
+  public void shouldReimportExportUnchanged() throws IOException, InterruptedException {
+    setUpLinkedAndClassifiedTradeItem();
+    final String exported = exportTradeItemCsv();
+
+    dataImportService.importData(zip(TRADE_ITEM_FILE, exported), profiler);
+
+    assertEquals(exported, exportTradeItemCsv());
+    assertLinked(ORDERABLE_CODE_2, itemManufacturer1);
+  }
+
+  @Test
+  public void shouldExportGenericProductCodeOfLatestVersionOnly()
+      throws IOException, InterruptedException {
+    setUpThreeOrderableTradeItemFixture();
+    final CommodityType commodityType = persistCommodityType();
+    final Orderable olderGeneric = createGenericProduct(GENERIC_CODE_1, commodityType);
+    Orderable newerVersion = new OrderableDataBuilder()
+        .withProductCode(Code.code(GENERIC_CODE_1))
+        .withFullProductName(TEST_NAME)
+        .withDispensable(TEST_DISPENSABLE)
+        .withVersionNumber(olderGeneric.getVersionNumber() + 1)
+        .buildAsNew();
+    newerVersion.setId(olderGeneric.getId());
+    orderableRepository.saveAndFlush(newerVersion);
+    createGenericProduct(GENERIC_CODE_2, commodityType);
+    TradeItem stored = fetchImportedTradeItem(ORDERABLE_CODE_2);
+    stored.assignCommodityType(commodityType);
+    tradeItemRepository.saveAndFlush(stored);
+
+    String exported = exportTradeItemCsv();
+
+    assertTrue(exportedLine(exported, ORDERABLE_CODE_2).endsWith("," + GENERIC_CODE_2));
+    dataImportService.importData(zip(TRADE_ITEM_FILE, exported), profiler);
+  }
+
+  @Test
   public void shouldIncludeGtinInExportableTradeItemCsvModels() {
     // given a trade item that carries a (short) GTIN, linked to an orderable
     TradeItem tradeItem = new TradeItemDataBuilder()
-        .withManufacturerOfTradeItem(TEST_MANUFACTURER)
+        .withManufacturer(testManufacturer)
         .buildAsNew();
     tradeItem.setGtin(new Gtin(GTIN_8));
     tradeItemRepository.saveAndFlush(tradeItem);
@@ -460,8 +809,8 @@ public class DataImportServiceIntegrationTest {
   }
 
   private void setUpThreeOrderableTradeItemFixture() {
-    final TradeItem persistedTradeItem1 = createAndPersistTradeItem(TEST_MANUFACTURER);
-    final TradeItem persistedTradeItem2 = createAndPersistTradeItem(TEST_MANUFACTURER);
+    final TradeItem persistedTradeItem1 = createAndPersistTradeItem(testManufacturer);
+    final TradeItem persistedTradeItem2 = createAndPersistTradeItem(testManufacturer);
 
     createAndPersistOrderable(
         ORDERABLE_CODE_1, TEST_NAME, TEST_DISPENSABLE,
@@ -470,6 +819,94 @@ public class DataImportServiceIntegrationTest {
         ORDERABLE_CODE_2, TEST_NAME, TEST_DISPENSABLE,
         Pair.of(TRADE_ITEM, persistedTradeItem2.getId().toString()));
     createAndPersistOrderable(ORDERABLE_CODE_3, TEST_NAME, TEST_DISPENSABLE);
+  }
+
+  private void setUpLinkedAndClassifiedTradeItem() {
+    setUpThreeOrderableTradeItemFixture();
+    final CommodityType commodityType = persistCommodityType();
+    createGenericProduct(GENERIC_CODE_1, commodityType);
+    TradeItem stored = fetchImportedTradeItem(ORDERABLE_CODE_2);
+    stored.assignManufacturer(itemManufacturer1);
+    stored.assignCommodityType(commodityType);
+    tradeItemRepository.saveAndFlush(stored);
+  }
+
+  private CommodityType persistCommodityType() {
+    return commodityTypeRepository.save(new CommodityTypeDataBuilder().buildAsNew());
+  }
+
+  private Orderable createGenericProduct(String code, CommodityType commodityType) {
+    return createAndPersistOrderable(code, TEST_NAME, TEST_DISPENSABLE,
+        Pair.of(COMMODITY_TYPE, commodityType.getId().toString()));
+  }
+
+  private void importTradeItems(List<String> headers, List<List<String>> rows)
+      throws IOException, InterruptedException {
+    dataImportService.importData(createZippedCsv(rows, headers, TRADE_ITEM_FILE), profiler);
+  }
+
+  private void assertTradeItemImportRejected(List<String> headers, List<List<String>> rows,
+      String messageKey) throws IOException, InterruptedException {
+    try {
+      importTradeItems(headers, rows);
+      fail("Expected the import to be rejected with " + messageKey);
+    } catch (ValidationMessageException ex) {
+      assertEquals(messageKey, ex.asMessage().getKey());
+    }
+    assertNull(fetchImportedOrderable(ORDERABLE_CODE_3).getTradeItemIdentifier());
+  }
+
+  private void assertLinked(String orderableCode, Manufacturer manufacturer) {
+    TradeItem tradeItem = fetchImportedTradeItem(orderableCode);
+    assertEquals(manufacturer.getId(), tradeItem.getManufacturer().getId());
+    assertEquals(manufacturer.getName(), tradeItem.getManufacturerOfTradeItem());
+  }
+
+  private String classificationId(TradeItem tradeItem, String classificationSystem) {
+    return tradeItem.getClassifications().stream()
+        .filter(c -> classificationSystem.equals(c.getClassificationSystem()))
+        .map(c -> c.getClassificationId())
+        .findFirst()
+        .orElse(null);
+  }
+
+  private String exportTradeItemCsv() throws IOException {
+    byte[] zip = dataExportService.exportData(new DataExportParams(
+        ImmutableMap.of(DataExportParams.DATA, TRADE_ITEM, DataExportParams.FORMAT, "csv")));
+    try (ZipInputStream input = new ZipInputStream(new ByteArrayInputStream(zip))) {
+      ZipEntry entry;
+      while ((entry = input.getNextEntry()) != null) {
+        if (TRADE_ITEM_FILE.equals(entry.getName())) {
+          ByteArrayOutputStream content = new ByteArrayOutputStream();
+          byte[] buffer = new byte[4096];
+          int read;
+          while ((read = input.read(buffer)) > 0) {
+            content.write(buffer, 0, read);
+          }
+          return new String(content.toByteArray(), StandardCharsets.UTF_8)
+              .replace("\r\n", "\n");
+        }
+      }
+    }
+    throw new AssertionError("no " + TRADE_ITEM_FILE + " in the export");
+  }
+
+  private String exportedLine(String csv, String productCode) {
+    return Arrays.stream(csv.split("\n"))
+        .filter(line -> line.startsWith(productCode + ","))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("no exported line for " + productCode));
+  }
+
+  private MockMultipartFile zip(String fileName, String content) throws IOException {
+    ByteArrayOutputStream zipOutputStream = new ByteArrayOutputStream();
+    try (ZipOutputStream zip = new ZipOutputStream(zipOutputStream)) {
+      zip.putNextEntry(new ZipEntry(fileName));
+      zip.write(content.getBytes(StandardCharsets.UTF_8));
+      zip.closeEntry();
+    }
+    return new MockMultipartFile(TEST_ZIP, TEST_ZIP,
+        "application/zip", zipOutputStream.toByteArray());
   }
 
   private Orderable fetchImportedOrderable(String orderableCode) {
@@ -558,12 +995,17 @@ public class DataImportServiceIntegrationTest {
     return programOrderable;
   }
 
-  private TradeItem createAndPersistTradeItem(String manufacturer) {
+  private TradeItem createAndPersistTradeItem(Manufacturer manufacturer) {
     TradeItem tradeItem = new TradeItemDataBuilder()
-        .withManufacturerOfTradeItem(manufacturer)
+        .withManufacturer(manufacturer)
         .buildAsNew();
     tradeItemRepository.saveAndFlush(tradeItem);
     return tradeItem;
+  }
+
+  private Manufacturer createAndPersistManufacturer(String name) {
+    return manufacturerRepository.saveAndFlush(
+        new ManufacturerDataBuilder().withName(name).buildAsNew());
   }
 
   private MockMultipartFile createZippedCsv(List<List<String>> fields,
@@ -587,7 +1029,7 @@ public class DataImportServiceIntegrationTest {
     zip.write(csvOutputStream.toByteArray());
     zip.closeEntry();
 
-    return new MockMultipartFile("test.zip", "test.zip",
+    return new MockMultipartFile(TEST_ZIP, TEST_ZIP,
         "application/zip", zipOutputStream.toByteArray());
   }
 

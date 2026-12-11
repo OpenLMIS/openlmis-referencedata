@@ -23,6 +23,7 @@ import org.openlmis.referencedata.dto.ManufacturerDto;
 import org.openlmis.referencedata.exception.NotFoundException;
 import org.openlmis.referencedata.repository.ManufacturerRepository;
 import org.openlmis.referencedata.service.ManufacturerSearchParams;
+import org.openlmis.referencedata.service.ManufacturerService;
 import org.openlmis.referencedata.util.Message;
 import org.openlmis.referencedata.util.Pagination;
 import org.openlmis.referencedata.util.messagekeys.ManufacturerMessageKeys;
@@ -57,6 +58,9 @@ public class ManufacturerController extends BaseController {
 
   @Autowired
   private ManufacturerValidator validator;
+
+  @Autowired
+  private ManufacturerService manufacturerService;
 
   /**
    * Creates a new manufacturer. An id in the request body is ignored.
@@ -94,8 +98,7 @@ public class ManufacturerController extends BaseController {
     validator.validate(manufacturerDto, bindingResult);
     throwValidationMessageExceptionIfErrors(bindingResult);
 
-    manufacturer.updateFrom(manufacturerDto);
-    return ManufacturerDto.newInstance(manufacturerRepository.save(manufacturer));
+    return ManufacturerDto.newInstance(manufacturerService.update(manufacturer, manufacturerDto));
   }
 
   /**

@@ -438,7 +438,7 @@ public class CommodityTypeControllerIntegrationTest extends BaseWebIntegrationTe
 
   private TradeItem mockTradeItem() {
     UUID id = UUID.randomUUID();
-    TradeItem tradeItem = new TradeItem("manufacturer", new ArrayList<>());
+    TradeItem tradeItem = new TradeItem(null, new ArrayList<>());
     tradeItem.setId(id);
     when(tradeItemRepository.findById(id)).thenReturn(Optional.of(tradeItem));
     return tradeItem;

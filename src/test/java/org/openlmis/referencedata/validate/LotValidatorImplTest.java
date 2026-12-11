@@ -71,7 +71,7 @@ public class LotValidatorImplTest {
     lotDto.setActive(true);
     lotDto.setId(UUID.randomUUID());
 
-    TradeItem tradeItem = new TradeItem("manufacturer", null);
+    TradeItem tradeItem = new TradeItem(null, null);
     tradeItem.setId(UUID.randomUUID());
     lotDto.setTradeItemId(tradeItem.getId());
 

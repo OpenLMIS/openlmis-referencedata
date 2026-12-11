@@ -19,12 +19,23 @@ public abstract class TradeItemMessageKeys extends MessageKeys {
   private static final String ERROR = join(SERVICE_ERROR, TRADE_ITEM);
   private static final String GTIN = "gtin";
   private static final String CLASSIFICATION_SYSTEM = "classificationSystem";
+  private static final String MANUFACTURER = "manufacturer";
 
   public static final String ERROR_NOT_FOUND_WITH_ID = join(ERROR, NOT_FOUND, WITH, ID);
   public static final String ERROR_NULL = join(ERROR, NULL);
 
-  public static final String ERROR_MANUFACTURER_REQUIRED =
-      join(ERROR, "manufacturerOfTradeItem", REQUIRED);
+  public static final String ERROR_MANUFACTURER_NOT_FOUND =
+      join(ERROR, MANUFACTURER, NOT_FOUND);
+  public static final String ERROR_MANUFACTURER_INACTIVE =
+      join(ERROR, MANUFACTURER, "inactive");
+  public static final String ERROR_MANUFACTURER_ID_OR_CODE_REQUIRED =
+      join(ERROR, MANUFACTURER, "idOrCode", REQUIRED);
+  public static final String ERROR_MANUFACTURER_NAME_NOT_REGISTERED =
+      join(ERROR, "manufacturerOfTradeItem", "notRegistered");
+  public static final String ERROR_GENERIC_PRODUCT_NOT_FOUND =
+      join(ERROR, "genericProduct", NOT_FOUND);
+  public static final String ERROR_GENERIC_PRODUCT_NOT_COMMODITY_TYPE =
+      join(ERROR, "genericProduct", "notCommodityType");
 
   public static final String ERROR_CLASSIFICATION_SYSTEM_REQUIRED =
       join(ERROR, CLASSIFICATION_SYSTEM, REQUIRED);
