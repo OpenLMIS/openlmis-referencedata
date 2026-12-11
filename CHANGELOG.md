@@ -1,5 +1,6 @@
 15.7.2-SNAPSHOT (WIP)
 ==================
+* [OLMIS-8238](https://openlmis.atlassian.net/browse/OLMIS-8238): Add user preferences endpoint.
 
 New functionality:
 * [OLMIS-8430](https://openlmis.atlassian.net/browse/OLMIS-8430): Added manufacturers: the `referencedata.manufacturers` table, `/api/manufacturers` (search, create, read, update and audit log; manufacturers are never deleted) and the `MANUFACTURERS_MANAGE` right, granted to the System Administrator role. A manufacturer has a code and a name, each unique ignoring case, an ISO 3166-1 alpha-2 country code (`ZZ`, "unknown", is refused on create), an optional address and email, and `extraData`. `manufacturer.csv` joins data import and export; an import updates rows matched by code ignoring case and saves nothing if any row is invalid. Demo data has one manufacturer for each manufacturer name used by the demo trade items.
