@@ -4,7 +4,7 @@
 UPDATE referencedata.trade_items
 SET manufactureroftradeitem = NULL
 WHERE manufacturerid IS NULL
-    AND TRIM(manufactureroftradeitem) = '';
+    AND BTRIM(manufactureroftradeitem, E' \t\r\n') = '';
 
 DO $$
 DECLARE

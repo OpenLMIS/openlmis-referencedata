@@ -59,6 +59,7 @@ public class TradeItemManufacturerMigrationIntegrationTest {
   public void shouldNullBlankText() throws IOException {
     final UUID empty = insertTradeItem("");
     final UUID spaces = insertTradeItem("   ");
+    final UUID otherWhitespace = insertTradeItem(" \t\r\n ");
 
     runConversion();
 
@@ -66,6 +67,8 @@ public class TradeItemManufacturerMigrationIntegrationTest {
     assertNull(manufacturerIdOf(empty));
     assertNull(textOf(spaces));
     assertNull(manufacturerIdOf(spaces));
+    assertNull(textOf(otherWhitespace));
+    assertNull(manufacturerIdOf(otherWhitespace));
   }
 
   @Test
