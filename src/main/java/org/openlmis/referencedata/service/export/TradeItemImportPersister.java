@@ -19,6 +19,7 @@ import static org.openlmis.referencedata.util.EasyBatchUtils.DEFAULT_BATCH_SIZE;
 
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -144,21 +145,41 @@ public class TradeItemImportPersister
   private Map<TradeItemCsvModel, ResolvedRow> resolveAll(List<TradeItemCsvModel> dtoList) {
     Map<TradeItemCsvModel, ResolvedRow> resolved = new IdentityHashMap<>();
     Map<String, UUID> gtinHolders = new HashMap<>();
+    Map<List<String>, Manufacturer> manufacturersByReference = new HashMap<>();
+    Map<String, UUID> commodityTypeIdsByGenericCode = new HashMap<>();
     for (TradeItemCsvModel dto : dtoList) {
       TradeItem current = findCurrentTradeItem(findOrderable(dto.getCode()));
       verifyGtin(dto.getGtin(), current, gtinHolders);
-      Manufacturer currentManufacturer = current == null ? null : current.getManufacturer();
-      // empty manufacturer columns keep the link, as an empty gtin keeps the GTIN
-      Manufacturer manufacturer = StringUtils.isBlank(dto.getManufacturerCode())
-          && StringUtils.isBlank(dto.getManufacturerOfTradeItem())
-          ? currentManufacturer
-          : manufacturerResolver.resolve(null, dto.getManufacturerCode(),
-              dto.getManufacturerOfTradeItem(), currentManufacturer);
+      Manufacturer manufacturer = resolveManufacturer(dto,
+          current == null ? null : current.getManufacturer(), manufacturersByReference);
+      UUID commodityTypeId = StringUtils.isBlank(dto.getGenericProductCode())
+          ? null
+          : commodityTypeIdsByGenericCode.computeIfAbsent(
+              dto.getGenericProductCode(), this::resolveCommodityTypeId);
       resolved.put(dto, new ResolvedRow(
-          manufacturer == null ? null : manufacturer.getId(),
-          resolveCommodityTypeId(dto.getGenericProductCode())));
+          manufacturer == null ? null : manufacturer.getId(), commodityTypeId));
     }
     return resolved;
+  }
+
+  /**
+   * Empty manufacturer columns keep the current link, as an empty gtin keeps the GTIN. A code
+   * decides alone when given, so the lookup is shared by every row with the same code, else name.
+   */
+  private Manufacturer resolveManufacturer(TradeItemCsvModel dto, Manufacturer current,
+      Map<List<String>, Manufacturer> manufacturersByReference) {
+    String code = dto.getManufacturerCode();
+    String name = dto.getManufacturerOfTradeItem();
+    if (StringUtils.isBlank(code) && StringUtils.isBlank(name)) {
+      return current;
+    }
+    List<String> reference = StringUtils.isNotBlank(code)
+        ? Arrays.asList(code, null)
+        : Arrays.asList(null, name);
+    Manufacturer manufacturer = manufacturersByReference.computeIfAbsent(reference,
+        key -> manufacturerResolver.find(null, key.get(0), key.get(1)));
+    manufacturerResolver.requireUsable(manufacturer, current);
+    return manufacturer;
   }
 
   /**

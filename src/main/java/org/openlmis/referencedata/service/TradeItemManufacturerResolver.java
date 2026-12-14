@@ -32,36 +32,54 @@ public class TradeItemManufacturerResolver {
   private ManufacturerRepository manufacturerRepository;
 
   /**
-   * Finds the manufacturer a trade item write refers to: by id, else by code, else by name
-   * (ignoring case and surrounding spaces), the first one given. An inactive manufacturer is
-   * accepted only when it is the trade item's current one.
+   * Finds the manufacturer a trade item write refers to and checks it may be linked: see
+   * {@link #find(UUID, String, String)} and {@link #requireUsable(Manufacturer, Manufacturer)}.
    *
    * @return the manufacturer, or null when none of id, code and name is given
    * @throws ValidationMessageException when the manufacturer does not exist or is inactive
    */
   public Manufacturer resolve(UUID id, String code, String name, Manufacturer current) {
-    Manufacturer manufacturer;
+    Manufacturer manufacturer = find(id, code, name);
+    requireUsable(manufacturer, current);
+    return manufacturer;
+  }
+
+  /**
+   * Finds a manufacturer by id, else by code, else by name (ignoring case and surrounding
+   * spaces), the first one given.
+   *
+   * @return the manufacturer, or null when none of id, code and name is given
+   * @throws ValidationMessageException when the manufacturer does not exist
+   */
+  public Manufacturer find(UUID id, String code, String name) {
     if (id != null) {
-      manufacturer = manufacturerRepository.findById(id)
+      return manufacturerRepository.findById(id)
           .orElseThrow(() -> new ValidationMessageException(
               TradeItemMessageKeys.ERROR_MANUFACTURER_NOT_FOUND, id));
-    } else if (isNotBlank(code)) {
-      manufacturer = manufacturerRepository.findByCodeIgnoreCase(code)
+    }
+    if (isNotBlank(code)) {
+      return manufacturerRepository.findByCodeIgnoreCase(code)
           .orElseThrow(() -> new ValidationMessageException(
               TradeItemMessageKeys.ERROR_MANUFACTURER_NOT_FOUND, code));
-    } else if (isNotBlank(name)) {
-      manufacturer = manufacturerRepository.findByTrimmedName(name)
+    }
+    if (isNotBlank(name)) {
+      return manufacturerRepository.findByTrimmedName(name)
           .orElseThrow(() -> new ValidationMessageException(
               TradeItemMessageKeys.ERROR_MANUFACTURER_NAME_NOT_REGISTERED, name));
-    } else {
-      return null;
     }
+    return null;
+  }
 
-    if (!manufacturer.isActive() && !isCurrent(manufacturer, current)) {
+  /**
+   * Rejects an inactive manufacturer unless it is the trade item's current one.
+   *
+   * @throws ValidationMessageException when the manufacturer is inactive and not the current one
+   */
+  public void requireUsable(Manufacturer manufacturer, Manufacturer current) {
+    if (manufacturer != null && !manufacturer.isActive() && !isCurrent(manufacturer, current)) {
       throw new ValidationMessageException(
           TradeItemMessageKeys.ERROR_MANUFACTURER_INACTIVE, manufacturer.getCode());
     }
-    return manufacturer;
   }
 
   private boolean isCurrent(Manufacturer manufacturer, Manufacturer current) {
