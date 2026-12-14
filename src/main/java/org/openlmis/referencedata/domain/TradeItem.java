@@ -255,12 +255,6 @@ public final class TradeItem extends BaseEntity {
   public interface Importer {
     UUID getId();
 
-    String getManufacturerOfTradeItem();
-
-    TradeItemManufacturerDto getManufacturer();
-
-    boolean isManufacturerPresent();
-
     List<TradeItemClassificationDto> getClassifications();
 
     String getGtin();
