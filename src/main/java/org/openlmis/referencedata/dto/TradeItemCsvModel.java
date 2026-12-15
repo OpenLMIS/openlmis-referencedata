@@ -33,9 +33,11 @@ public class TradeItemCsvModel {
   private static final String PRODUCT_CODE = "productCode";
   private static final String MANUFACTURER_OF_TRADE_ITEM = "manufacturerOfTradeItem";
   private static final String GTIN = "gtin";
+  private static final String MANUFACTURER_CODE = "manufacturerCode";
+  private static final String GENERIC_PRODUCT_CODE = "genericProductCode";
 
   // Field order must match the @ConstructorResult column order in
-  // TradeItem.findAllTradeItemCsvModels - the CSV export projection maps by @AllArgsConstructor.
+  // TradeItem.findAllTradeItemCsvModels: the CSV export projection maps by @AllArgsConstructor.
   @ImportField(name = PRODUCT_CODE, type = "code", mandatory = true)
   private String code;
 
@@ -44,5 +46,11 @@ public class TradeItemCsvModel {
 
   @ImportField(name = GTIN)
   private String gtin;
+
+  @ImportField(name = MANUFACTURER_CODE)
+  private String manufacturerCode;
+
+  @ImportField(name = GENERIC_PRODUCT_CODE)
+  private String genericProductCode;
 
 }

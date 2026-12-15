@@ -15,6 +15,8 @@
 
 package org.openlmis.referencedata.repository.custom;
 
+import java.util.Set;
+import java.util.UUID;
 import org.openlmis.referencedata.domain.TradeItem;
 
 public interface TradeItemRepositoryCustom {
@@ -22,4 +24,16 @@ public interface TradeItemRepositoryCustom {
   Iterable<TradeItem> findByClassificationId(String classificationId);
 
   Iterable<TradeItem> findByClassificationIdLike(String classificationId);
+
+  /**
+   * Finds trade items matching every given filter. A null classification id or an empty set of
+   * manufacturer ids leaves that filter out.
+   *
+   * @param classificationId the classification id, matched fully or as a substring
+   * @param fullMatch        whether the classification id must match fully
+   * @param manufacturerIds  ids of the manufacturers the trade items must be linked to
+   * @return the matching trade items
+   */
+  Iterable<TradeItem> search(String classificationId, boolean fullMatch,
+      Set<UUID> manufacturerIds);
 }

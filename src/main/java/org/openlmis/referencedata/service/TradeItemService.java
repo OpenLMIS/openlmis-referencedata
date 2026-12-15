@@ -54,13 +54,14 @@ public class TradeItemService implements ExportableDataService<TradeItemCsvModel
    * Searches for trade items matching the given parameters. Filters are applied with the following
    * precedence: if a {@code gtin} is provided, the trade item registered with it is returned and
    * the remaining filters are ignored; otherwise, if any {@code id} is provided, trade items are
-   * looked up by those identifiers; otherwise, if a {@code classificationId} is provided, it is
-   * matched either fully or partially depending on the {@code fullMatch} flag; when no filter is
-   * provided, all trade items are returned. The {@code gtin} is normalized but not validated - a
-   * value that cannot identify a trade item simply matches nothing.
+   * looked up by those identifiers; otherwise the {@code classificationId} (matched either fully
+   * or partially depending on the {@code fullMatch} flag) and the {@code manufacturerId} set
+   * combine with AND, each applied only when given; when no filter is provided, all trade items
+   * are returned. The {@code gtin} is normalized but not validated - a value that cannot identify
+   * a trade item simply matches nothing.
    *
    * @param requestParams the search parameters (gtin, trade item ids, classification id, full match
-   *                      flag)
+   *                      flag, manufacturer ids)
    * @param pageable      the pagination parameters
    * @return a page of matching trade items
    */
@@ -79,13 +80,16 @@ public class TradeItemService implements ExportableDataService<TradeItemCsvModel
       return Pagination.getPage(tradeItemRepository.findAllById(id), pageable);
     }
 
-    String classificationId = requestParams.getClassificationId();
-    if (StringUtils.isBlank(classificationId)) {
+    final String classificationId = StringUtils.isBlank(requestParams.getClassificationId())
+        ? null
+        : requestParams.getClassificationId();
+    final Set<UUID> manufacturerIds = Optional.ofNullable(requestParams.getManufacturerId())
+        .orElse(Collections.emptySet());
+    if (classificationId == null && manufacturerIds.isEmpty()) {
       return tradeItemRepository.findAll(pageable);
     }
-    Iterable<TradeItem> result = requestParams.isFullMatch()
-        ? tradeItemRepository.findByClassificationId(classificationId)
-        : tradeItemRepository.findByClassificationIdLike(classificationId);
+    Iterable<TradeItem> result = tradeItemRepository.search(
+        classificationId, requestParams.isFullMatch(), manufacturerIds);
     return Pagination.getPage(Lists.newArrayList(result), pageable);
   }
 

@@ -35,16 +35,20 @@ import java.util.Map;
 import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import javax.persistence.EntityManager;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.openlmis.referencedata.Application;
 import org.openlmis.referencedata.domain.Manufacturer;
+import org.openlmis.referencedata.domain.TradeItem;
 import org.openlmis.referencedata.dto.ImportResponseDto;
 import org.openlmis.referencedata.exception.ValidationMessageException;
 import org.openlmis.referencedata.repository.ManufacturerRepository;
+import org.openlmis.referencedata.repository.TradeItemRepository;
 import org.openlmis.referencedata.testbuilder.ManufacturerDataBuilder;
+import org.openlmis.referencedata.testbuilder.TradeItemDataBuilder;
 import org.openlmis.referencedata.util.EasyBatchUtils;
 import org.openlmis.referencedata.util.TransactionUtils;
 import org.openlmis.referencedata.util.messagekeys.ManufacturerMessageKeys;
@@ -66,11 +70,14 @@ public class ManufacturerImportPersisterIntegrationTest {
 
   private static final String HEADER = "code,name,countryCode,active,address,email\n";
   private static final String MERCK_CODE = "MERCK";
+  private static final String MERCK_NAME = "Merck";
   private static final String MERCK_ROW = "MERCK,Merck,us,,Rahway,info@merck.com\n";
 
   @Autowired private ManufacturerImportPersister persister;
   @Autowired private ManufacturerRepository repository;
   @Autowired private DataExportService dataExportService;
+  @Autowired private TradeItemRepository tradeItemRepository;
+  @Autowired private EntityManager entityManager;
 
   @Mock
   private TransactionUtils transactionUtils;
@@ -92,7 +99,7 @@ public class ManufacturerImportPersisterIntegrationTest {
     assertEquals(Integer.valueOf(1), details.getSuccessfulEntriesCount());
     Manufacturer merck = repository.findByCodeIgnoreCase(MERCK_CODE)
         .orElseThrow(AssertionError::new);
-    assertEquals("Merck", merck.getName());
+    assertEquals(MERCK_NAME, merck.getName());
     assertEquals("US", merck.getCountryCode());
     assertTrue(merck.isActive());
     assertEquals("Rahway", merck.getAddress());
@@ -103,7 +110,7 @@ public class ManufacturerImportPersisterIntegrationTest {
   public void shouldUpdateExistingManufacturerByCodeIgnoringCase() throws InterruptedException {
     repository.saveAndFlush(new ManufacturerDataBuilder()
         .withCode(MERCK_CODE)
-        .withName("Merck")
+        .withName(MERCK_NAME)
         .withCountryCode("US")
         .withActive(false)
         .withExtraData(ImmutableMap.of("key", "value"))
@@ -117,6 +124,27 @@ public class ManufacturerImportPersisterIntegrationTest {
     assertEquals("Merck & Co.", merck.getName());
     assertFalse(merck.isActive());
     assertEquals(ImmutableMap.of("key", "value"), merck.getExtraData());
+  }
+
+  @Test
+  public void shouldRenameLinkedTradeItemsOnReimport() throws InterruptedException {
+    Manufacturer merck = repository.saveAndFlush(new ManufacturerDataBuilder()
+        .withCode(MERCK_CODE)
+        .withName(MERCK_NAME)
+        .withCountryCode("US")
+        .buildAsNew());
+    final TradeItem tradeItem = tradeItemRepository.saveAndFlush(new TradeItemDataBuilder()
+        .withManufacturer(merck)
+        .buildAsNew());
+
+    importCsv(HEADER + "MERCK,Merck & Co.,US,,,\n");
+    entityManager.flush();
+    entityManager.clear();
+
+    TradeItem result = tradeItemRepository.findById(tradeItem.getId())
+        .orElseThrow(AssertionError::new);
+    assertEquals("Merck & Co.", result.getManufacturerOfTradeItem());
+    assertEquals(merck.getId(), result.getManufacturer().getId());
   }
 
   @Test
@@ -153,7 +181,7 @@ public class ManufacturerImportPersisterIntegrationTest {
     repository.saveAndFlush(new ManufacturerDataBuilder()
         .withCode("SANOFI").withName("sanofi").withCountryCode("FR").buildAsNew());
     repository.saveAndFlush(new ManufacturerDataBuilder()
-        .withCode(MERCK_CODE).withName("Merck").withCountryCode("US")
+        .withCode(MERCK_CODE).withName(MERCK_NAME).withCountryCode("US")
         .withAddress("Rahway").withEmail("info@merck.com").buildAsNew());
 
     Map<String, String> files = unzip(dataExportService.exportData(new DataExportParams(

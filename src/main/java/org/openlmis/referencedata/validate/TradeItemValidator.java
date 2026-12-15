@@ -34,7 +34,6 @@ import org.springframework.validation.Validator;
 @Component
 public class TradeItemValidator implements BaseValidator {
 
-  static final String MANUFACTURER_OF_TRADE_ITEM = "manufacturerOfTradeItem";
   static final String CLASSIFICATIONS = "classifications";
 
   /**
@@ -60,9 +59,6 @@ public class TradeItemValidator implements BaseValidator {
   @Override
   public void validate(Object target, Errors errors) {
     verifyArguments(target, errors, TradeItemMessageKeys.ERROR_NULL);
-
-    rejectIfEmptyOrWhitespace(errors, MANUFACTURER_OF_TRADE_ITEM,
-        TradeItemMessageKeys.ERROR_MANUFACTURER_REQUIRED);
 
     List<TradeItemClassificationDto> classifications =
         ((TradeItemDto) target).getClassifications();

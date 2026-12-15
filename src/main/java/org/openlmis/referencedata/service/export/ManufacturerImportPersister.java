@@ -30,6 +30,7 @@ import org.openlmis.referencedata.dto.ManufacturerDto;
 import org.openlmis.referencedata.exception.NotFoundException;
 import org.openlmis.referencedata.exception.ValidationMessageException;
 import org.openlmis.referencedata.repository.ManufacturerRepository;
+import org.openlmis.referencedata.service.ManufacturerService;
 import org.openlmis.referencedata.util.EasyBatchUtils;
 import org.openlmis.referencedata.util.FileHelper;
 import org.openlmis.referencedata.util.Message;
@@ -60,6 +61,7 @@ public class ManufacturerImportPersister
   @Autowired private FileHelper fileHelper;
   @Autowired private ManufacturerRepository manufacturerRepository;
   @Autowired private ManufacturerValidator validator;
+  @Autowired private ManufacturerService manufacturerService;
   @Autowired private TransactionUtils transactionUtils;
 
   @Autowired
@@ -136,8 +138,7 @@ public class ManufacturerImportPersister
         Manufacturer existing = manufacturerRepository.findById(dto.getId())
             .orElseThrow(() -> new NotFoundException(new Message(
                 ManufacturerMessageKeys.ERROR_NOT_FOUND_WITH_ID, dto.getId())));
-        existing.updateFrom(dto);
-        toSave.add(existing);
+        toSave.add(manufacturerService.update(existing, dto));
       }
     }
 

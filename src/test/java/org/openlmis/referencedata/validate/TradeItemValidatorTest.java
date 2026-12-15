@@ -19,7 +19,6 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.assertThat;
 import static org.openlmis.referencedata.validate.TradeItemValidator.CLASSIFICATIONS;
-import static org.openlmis.referencedata.validate.TradeItemValidator.MANUFACTURER_OF_TRADE_ITEM;
 import static org.openlmis.referencedata.validate.ValidationTestUtils.assertErrorMessage;
 
 import java.util.ArrayList;
@@ -71,13 +70,12 @@ public class TradeItemValidatorTest {
   }
 
   @Test
-  public void shouldRejectWhenManufacturerIsEmpty() {
+  public void shouldNotRejectEmptyManufacturer() {
     tradeItemDto.setManufacturerOfTradeItem("");
 
     validator.validate(tradeItemDto, errors);
 
-    assertErrorMessage(errors, MANUFACTURER_OF_TRADE_ITEM,
-        TradeItemMessageKeys.ERROR_MANUFACTURER_REQUIRED);
+    assertThat(errors.getErrorCount(), is(equalTo(0)));
   }
 
   @Test

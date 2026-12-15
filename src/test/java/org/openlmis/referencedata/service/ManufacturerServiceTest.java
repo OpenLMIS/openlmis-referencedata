@@ -16,6 +16,7 @@
 package org.openlmis.referencedata.service;
 
 import static org.junit.Assert.assertEquals;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Collections;
@@ -27,7 +28,9 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 import org.openlmis.referencedata.domain.Manufacturer;
 import org.openlmis.referencedata.dto.ManufacturerCsvModel;
+import org.openlmis.referencedata.dto.ManufacturerDto;
 import org.openlmis.referencedata.repository.ManufacturerRepository;
+import org.openlmis.referencedata.repository.TradeItemRepository;
 import org.openlmis.referencedata.testbuilder.ManufacturerDataBuilder;
 import org.springframework.data.domain.Sort;
 
@@ -36,6 +39,9 @@ public class ManufacturerServiceTest {
 
   @Mock
   private ManufacturerRepository repository;
+
+  @Mock
+  private TradeItemRepository tradeItemRepository;
 
   @InjectMocks
   private ManufacturerService service;
@@ -68,5 +74,17 @@ public class ManufacturerServiceTest {
   @Test
   public void shouldExportManufacturerCsvModels() {
     assertEquals(ManufacturerCsvModel.class, service.getExportableType());
+  }
+
+  @Test
+  public void shouldPropagateNameOnUpdate() {
+    Manufacturer manufacturer = new ManufacturerDataBuilder().withName("Merck").build();
+    ManufacturerDto importer = new ManufacturerDataBuilder().withName("Merck & Co.").buildAsDto();
+    when(repository.save(manufacturer)).thenReturn(manufacturer);
+
+    Manufacturer result = service.update(manufacturer, importer);
+
+    assertEquals("Merck & Co.", result.getName());
+    verify(tradeItemRepository).updateManufacturerName(manufacturer.getId(), "Merck & Co.");
   }
 }

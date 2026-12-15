@@ -2,3 +2,5 @@ from,to,type,entityName,defaultValue
 productCode,productCode,DIRECT,,
 manufacturerOfTradeItem,manufacturerOfTradeItem,DIRECT,,
 gtin,gtin,DIRECT,,
+manufacturerCode,manufacturerCode,DIRECT,,
+genericProductCode,genericProductCode,DIRECT,,

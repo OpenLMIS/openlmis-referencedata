@@ -898,7 +898,7 @@ resourceTypes:
       displayName: Trade Item
       put:
           is: [ secured ]
-          description: Create or update a Trade Item. When the id is that of a stored Trade Item, it is updated in place. manufacturerOfTradeItem and gtin are taken from the request, so an omitted gtin clears it. Classifications are matched by classificationSystem; a matching one is updated, a new system is added and a system missing from the list is removed. Omitting classifications leaves them unchanged. A duplicate or blank classificationSystem, or a blank classificationId, is rejected.
+          description: Create or update a Trade Item. When the id is that of a stored Trade Item, it is updated in place. The manufacturer object links a registered Manufacturer by id, else by code; it needs one of them, and a null manufacturer removes the link. When the request has no manufacturer key, manufacturerOfTradeItem is resolved to a registered Manufacturer by name, and a blank or missing name removes the link. manufacturerOfTradeItem is always stored as the linked Manufacturer's name. An unknown or unregistered manufacturer, or an inactive one other than the current, is rejected. gtin is taken from the request, so an omitted gtin clears it. Classifications are matched by classificationSystem; a matching one is updated, a new system is added and a system missing from the list is removed. Omitting classifications leaves them unchanged. A duplicate or blank classificationSystem, or a blank classificationId, is rejected.
           body:
             application/json:
               schema: tradeItem
@@ -919,7 +919,7 @@ resourceTypes:
                       schema: localizedErrorResponse
       get:
           is: [ secured, paginated ]
-          description: Retrieve trade items. Optionally filter by GTIN, by trade item IDs, or by the classification ID using either a full or partial match. The gtin filter takes precedence.
+          description: Retrieve trade items. Optionally filter by GTIN, by trade item IDs, by the classification ID using either a full or partial match, or by manufacturer IDs. The classification ID and manufacturer filters combine with AND; gtin, then id, take precedence over them.
           queryParameters:
               gtin:
                       displayName: gtin
@@ -933,7 +933,7 @@ resourceTypes:
                       required: false
                       repeat: true
               classificationId:
-                      displayName: classificaitonID
+                      displayName: classificationId
                       type: string
                       required: false
                       repeat: false
@@ -942,6 +942,12 @@ resourceTypes:
                       type: boolean
                       required: false
                       repeat: false
+              manufacturerId:
+                      displayName: manufacturerId
+                      description: ID of the manufacturer the trade items are linked to. Repeat it to match any of several.
+                      type: string
+                      required: false
+                      repeat: true
           responses:
               "200":
                   headers:

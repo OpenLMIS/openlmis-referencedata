@@ -430,7 +430,7 @@ public class LotControllerIntegrationTest extends BaseWebIntegrationTest {
   private TradeItem mockTradeItem() {
     UUID id = UUID.randomUUID();
 
-    TradeItem tradeItem = new TradeItem("name", new ArrayList<>());
+    TradeItem tradeItem = new TradeItem(null, new ArrayList<>());
     tradeItem.setId(id);
     when(tradeItemRepository.findById(id)).thenReturn(Optional.of(tradeItem));
     return tradeItem;

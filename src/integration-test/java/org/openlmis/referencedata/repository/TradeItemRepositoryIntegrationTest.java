@@ -16,6 +16,9 @@
 package org.openlmis.referencedata.repository;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.singleton;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.emptyIterable;
 import static org.hamcrest.Matchers.hasItem;
@@ -30,16 +33,20 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
 
+import com.google.common.collect.Sets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Optional;
 import java.util.UUID;
 import javax.persistence.EntityManager;
 import org.junit.Test;
 import org.openlmis.referencedata.domain.Gtin;
+import org.openlmis.referencedata.domain.Manufacturer;
 import org.openlmis.referencedata.domain.TradeItem;
 import org.openlmis.referencedata.domain.TradeItemClassification;
 import org.openlmis.referencedata.dto.TradeItemClassificationDto;
 import org.openlmis.referencedata.dto.TradeItemDto;
+import org.openlmis.referencedata.testbuilder.ManufacturerDataBuilder;
 import org.openlmis.referencedata.testbuilder.TradeItemDataBuilder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -56,6 +63,8 @@ public class TradeItemRepositoryIntegrationTest extends
   private static final String LEGACY_GTIN = "123456789";
   private static final String CLASS_SYS_1 = "classSys1";
   private static final String CLASS_ID_1 = "MDV1";
+  private static final String CID_1 = "CID1";
+  private static final String NEW_MERCK_NAME = "Merck & Co.";
   private static final String NEW_CLASS_ID = "MDV9";
 
   private TradeItem tradeItem1;
@@ -68,6 +77,9 @@ public class TradeItemRepositoryIntegrationTest extends
   @Autowired
   private EntityManager entityManager;
 
+  @Autowired
+  private ManufacturerRepository manufacturerRepository;
+
   @Override
   CrudRepository<TradeItem, UUID> getRepository() {
     return repository;
@@ -75,9 +87,7 @@ public class TradeItemRepositoryIntegrationTest extends
 
   @Override
   TradeItem generateInstance() {
-    TradeItem tradeItem = new TradeItemDataBuilder()
-        .withManufacturerOfTradeItem("advil")
-        .buildAsNew();
+    TradeItem tradeItem = new TradeItemDataBuilder().buildAsNew();
 
     tradeItem.assignCommodityType("classSys1", CLASS_ID_1);
     tradeItem.assignCommodityType("classSys2", "MDV2");
@@ -89,7 +99,7 @@ public class TradeItemRepositoryIntegrationTest extends
   public void shouldFindByExactClassificationId() {
     setUpTradeItemsWithClassifications();
 
-    Iterable<TradeItem> result = repository.findByClassificationId("CID1");
+    Iterable<TradeItem> result = repository.findByClassificationId(CID_1);
     assertThat(result, iterableWithSize(2));
     assertThat(result, hasItems(tradeItem1, tradeItem3));
 
@@ -121,13 +131,53 @@ public class TradeItemRepositoryIntegrationTest extends
     assertThat(result, emptyIterable());
   }
 
+  @Test
+  public void shouldSearchByManufacturerIds() {
+    final Manufacturer first = persistManufacturer();
+    final Manufacturer second = persistManufacturer();
+    setUpTradeItemsWithClassifications();
+    tradeItem1.assignManufacturer(first);
+    tradeItem2.assignManufacturer(second);
+    repository.saveAll(asList(tradeItem1, tradeItem2));
+
+    assertThat(repository.search(null, false, Sets.newHashSet(first.getId(), second.getId())),
+        containsInAnyOrder(tradeItem1, tradeItem2));
+    assertThat(repository.search(null, false, singleton(second.getId())), contains(tradeItem2));
+    assertThat(repository.search(null, false, singleton(UUID.randomUUID())), emptyIterable());
+  }
+
+  @Test
+  public void shouldCombineManufacturerAndClassificationId() {
+    final Manufacturer first = persistManufacturer();
+    setUpTradeItemsWithClassifications();
+    tradeItem1.assignManufacturer(first);
+    tradeItem2.assignManufacturer(first);
+    repository.saveAll(asList(tradeItem1, tradeItem2));
+
+    // CID1 is on items 1 and 3; the manufacturer is on items 1 and 2
+    assertThat(repository.search(CID_1, true, singleton(first.getId())), contains(tradeItem1));
+    assertThat(repository.search("ID", false, singleton(first.getId())),
+        containsInAnyOrder(tradeItem1, tradeItem2));
+    assertThat(repository.search("CID", false, singleton(first.getId())),
+        contains(tradeItem1));
+  }
+
+  @Test
+  public void shouldSearchByClassificationIdAlone() {
+    setUpTradeItemsWithClassifications();
+
+    assertThat(repository.search(CID_1, true, Collections.emptySet()),
+        containsInAnyOrder(tradeItem1, tradeItem3));
+    assertThat(repository.search("ID_3", false, null), contains(tradeItem2));
+  }
+
   @Test(expected = DataIntegrityViolationException.class)
   public void shouldNotAllowSameClassificationSystemForTradeItem() {
     TradeItemDto importer = new TradeItemDto();
     importer.setManufacturerOfTradeItem("advil");
     importer.setClassifications(asList(classificationDto("cxxx", "bb"),
         classificationDto("cxxx", "bb2")));
-    TradeItem tradeItem = TradeItem.newInstance(importer);
+    TradeItem tradeItem = TradeItem.newInstance(importer, null);
 
     repository.save(tradeItem);
 
@@ -233,7 +283,7 @@ public class TradeItemRepositoryIntegrationTest extends
     final UUID rowId = classification(tradeItem, CLASS_SYS_1).getId();
 
     tradeItem.updateFrom(importer(classificationDto(CLASS_SYS_1, NEW_CLASS_ID),
-        classificationDto("classSys3", "MDV3")));
+        classificationDto("classSys3", "MDV3")), null);
     TradeItem result = saveAndReload(tradeItem);
 
     assertThat(result.getClassifications(), hasSize(2));
@@ -248,7 +298,7 @@ public class TradeItemRepositoryIntegrationTest extends
   public void shouldRemoveAllClassificationsOnEmptyList() {
     TradeItem tradeItem = saveAndReload(generateInstance());
 
-    tradeItem.updateFrom(importer());
+    tradeItem.updateFrom(importer(), null);
     TradeItem result = saveAndReload(tradeItem);
 
     assertThat(result.getClassifications(), is(empty()));
@@ -261,7 +311,7 @@ public class TradeItemRepositoryIntegrationTest extends
     TradeItemDto importer = importer();
     importer.setClassifications(null);
 
-    tradeItem.updateFrom(importer);
+    tradeItem.updateFrom(importer, null);
     TradeItem result = saveAndReload(tradeItem);
 
     assertThat(result.getClassifications(), hasSize(2));
@@ -270,12 +320,48 @@ public class TradeItemRepositoryIntegrationTest extends
   }
 
   @Test
+  public void shouldPersistManufacturerLink() {
+    Manufacturer merck = manufacturerRepository.saveAndFlush(new ManufacturerDataBuilder()
+        .withName("Merck").buildAsNew());
+    TradeItem tradeItem = saveAndReload(generateInstance());
+
+    tradeItem.assignManufacturer(merck);
+    TradeItem result = saveAndReload(tradeItem);
+
+    assertEquals(merck.getId(), result.getManufacturer().getId());
+    assertEquals("Merck", result.getManufacturerOfTradeItem());
+  }
+
+  @Test
+  public void shouldUpdateManufacturerNameOnLinkedTradeItems() {
+    final Manufacturer merck = persistManufacturer();
+    final Manufacturer other = persistManufacturer();
+    TradeItem first = generateInstance();
+    first.assignManufacturer(merck);
+    TradeItem second = generateInstance();
+    second.assignManufacturer(merck);
+    TradeItem third = generateInstance();
+    third.assignManufacturer(other);
+    repository.saveAll(asList(first, second, third));
+    repository.flush();
+
+    int updated = repository.updateManufacturerName(merck.getId(), NEW_MERCK_NAME);
+    entityManager.clear();
+
+    assertEquals(2, updated);
+    assertEquals(NEW_MERCK_NAME, reload(first).getManufacturerOfTradeItem());
+    assertEquals(NEW_MERCK_NAME, reload(second).getManufacturerOfTradeItem());
+    assertEquals(other.getName(), reload(third).getManufacturerOfTradeItem());
+    assertEquals(0, repository.updateManufacturerName(merck.getId(), NEW_MERCK_NAME));
+  }
+
+  @Test
   public void shouldCreateWithGivenIdWhenNotStored() {
     UUID id = UUID.randomUUID();
     TradeItemDto importer = importer(classificationDto(CLASS_SYS_1, CLASS_ID_1));
     importer.setId(id);
 
-    repository.saveAndFlush(TradeItem.newInstance(importer));
+    repository.saveAndFlush(TradeItem.newInstance(importer, null));
     entityManager.clear();
 
     TradeItem result = repository.findById(id).orElse(null);
@@ -306,6 +392,10 @@ public class TradeItemRepositoryIntegrationTest extends
         .getSingleResult()).longValue();
   }
 
+  private TradeItem reload(TradeItem tradeItem) {
+    return repository.findById(tradeItem.getId()).orElseThrow(IllegalStateException::new);
+  }
+
   private TradeItem saveAndReload(TradeItem tradeItem) {
     repository.saveAndFlush(tradeItem);
     entityManager.clear();
@@ -319,15 +409,19 @@ public class TradeItemRepositoryIntegrationTest extends
         .orElse(null);
   }
 
+  private Manufacturer persistManufacturer() {
+    return manufacturerRepository.saveAndFlush(new ManufacturerDataBuilder().buildAsNew());
+  }
+
   private void setUpTradeItemsWithClassifications() {
     tradeItem1 = generateInstance();
     tradeItem2 = generateInstance();
     tradeItem3 = generateInstance();
 
-    tradeItem1.assignCommodityType("cSysOne", "CID1");
+    tradeItem1.assignCommodityType("cSysOne", CID_1);
     tradeItem1.assignCommodityType("cSysTwo", "CID2");
     tradeItem2.assignCommodityType("cSysThree", "ID_3");
-    tradeItem3.assignCommodityType("cSysOne", "CID1");
+    tradeItem3.assignCommodityType("cSysOne", CID_1);
 
     repository.saveAll(asList(tradeItem1, tradeItem2, tradeItem3));
   }

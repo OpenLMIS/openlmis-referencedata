@@ -178,7 +178,8 @@ Defined in
 * referencedata.manufacturers.csv
 
 One active manufacturer for each `manufactureroftradeitem` value in
-referencedata.trade_items.csv; the names match it exactly, `sanofi` included.
+referencedata.trade_items.csv; the names match it exactly, `sanofi` included. Every demo trade
+item is linked to its manufacturer through `manufacturerid`.
 
 | Name (code)                                         | Country |
 |-----------------------------------------------------|---------|

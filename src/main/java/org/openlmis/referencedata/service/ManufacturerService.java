@@ -17,18 +17,40 @@ package org.openlmis.referencedata.service;
 
 import java.util.List;
 import java.util.stream.Collectors;
+import org.openlmis.referencedata.domain.Manufacturer;
 import org.openlmis.referencedata.dto.ManufacturerCsvModel;
 import org.openlmis.referencedata.repository.ManufacturerRepository;
+import org.openlmis.referencedata.repository.TradeItemRepository;
 import org.openlmis.referencedata.service.export.ExportableDataService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ManufacturerService implements ExportableDataService<ManufacturerCsvModel> {
 
   @Autowired
   private ManufacturerRepository manufacturerRepository;
+
+  @Autowired
+  private TradeItemRepository tradeItemRepository;
+
+  /**
+   * Updates the manufacturer from the importer and saves it. The trade items linked to it take its
+   * name as their text, so a new name is copied to them.
+   *
+   * @param manufacturer the stored manufacturer
+   * @param importer     the new values
+   * @return the saved manufacturer
+   */
+  @Transactional
+  public Manufacturer update(Manufacturer manufacturer, Manufacturer.Importer importer) {
+    manufacturer.updateFrom(importer);
+    Manufacturer saved = manufacturerRepository.save(manufacturer);
+    tradeItemRepository.updateManufacturerName(saved.getId(), saved.getName());
+    return saved;
+  }
 
   @Override
   public List<ManufacturerCsvModel> findAllExportableItems() {

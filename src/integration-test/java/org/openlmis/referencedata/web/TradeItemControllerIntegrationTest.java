@@ -18,10 +18,13 @@ package org.openlmis.referencedata.web;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Matchers.any;
+import static org.mockito.Matchers.eq;
+import static org.mockito.Matchers.isNull;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -33,8 +36,11 @@ import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.E
 import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_CLASSIFICATION_SYSTEM_DUPLICATED;
 import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_GTIN_INVALID_CHECK_DIGIT;
 import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_GTIN_INVALID_LENGTH;
-import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_MANUFACTURER_REQUIRED;
+import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_MANUFACTURER_ID_OR_CODE_REQUIRED;
+import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_MANUFACTURER_INACTIVE;
+import static org.openlmis.referencedata.util.messagekeys.TradeItemMessageKeys.ERROR_MANUFACTURER_NAME_NOT_REGISTERED;
 
+import com.google.common.collect.Sets;
 import guru.nidi.ramltester.junit.RamlMatchers;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -48,12 +54,15 @@ import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 import org.openlmis.referencedata.domain.Gtin;
+import org.openlmis.referencedata.domain.Manufacturer;
 import org.openlmis.referencedata.domain.RightName;
 import org.openlmis.referencedata.domain.TradeItem;
 import org.openlmis.referencedata.dto.TradeItemClassificationDto;
 import org.openlmis.referencedata.dto.TradeItemDto;
+import org.openlmis.referencedata.dto.TradeItemManufacturerDto;
 import org.openlmis.referencedata.exception.UnauthorizedException;
 import org.openlmis.referencedata.service.PageDto;
+import org.openlmis.referencedata.testbuilder.ManufacturerDataBuilder;
 import org.openlmis.referencedata.util.Message;
 import org.openlmis.referencedata.utils.AuditLogHelper;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -80,17 +89,32 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
   private static final String NEW_SYS_1_ID = "sys1NewId";
   private static final String SYS_2 = "sys2";
   private static final String SYS_2_ID = "sys2Id";
+  private static final String MANUFACTURER = "manufacturer";
+  private static final String MANUFACTURER_OF_TRADE_ITEM = "manufacturerOfTradeItem";
+
+  private final Manufacturer one = new ManufacturerDataBuilder()
+      .withCode("ONE").withName(MANUFACTURER_ONE_NAME).build();
+  private final Manufacturer two = new ManufacturerDataBuilder()
+      .withCode("TWO").withName(MANUFACTURER_TWO_NAME).build();
+  private final Manufacturer inactive = new ManufacturerDataBuilder()
+      .withCode("OLD").withName("old").withActive(false).build();
 
   @Before
   public void setUp() {
     when(tradeItemRepository.save(any(TradeItem.class))).thenAnswer(new SaveAnswer<TradeItem>());
+    for (Manufacturer manufacturer : asList(one, two, inactive)) {
+      when(manufacturerRepository.findById(manufacturer.getId()))
+          .thenReturn(Optional.of(manufacturer));
+    }
+    when(manufacturerRepository.findByTrimmedName(MANUFACTURER_ONE_NAME))
+        .thenReturn(Optional.of(one));
   }
 
   @Test
   public void shouldCreateNewTradeItem() {
     mockUserHasRight(ORDERABLES_MANAGE);
 
-    TradeItem tradeItem = generateItem("item", GTIN_14);
+    TradeItem tradeItem = generateItem(one, GTIN_14);
 
     when(tradeItemRepository.save(any(TradeItem.class))).thenAnswer(new SaveAnswer<TradeItem>());
 
@@ -115,7 +139,7 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
     mockUserHasRight(ORDERABLES_MANAGE);
     TradeItem stored = mockStoredItem();
 
-    TradeItemDto object = newInstance(generateItem(MANUFACTURER_TWO_NAME, GTIN_14));
+    TradeItemDto object = newInstance(generateItem(two, GTIN_14));
     object.setId(stored.getId());
     object.setClassifications(singletonList(classification(SYS_1, NEW_SYS_1_ID)));
 
@@ -153,7 +177,7 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
     UUID id = UUID.randomUUID();
     when(tradeItemRepository.findById(id)).thenReturn(Optional.empty());
 
-    TradeItemDto object = newInstance(generateItem(MANUFACTURER_ONE_NAME, GTIN_14));
+    TradeItemDto object = newInstance(generateItem(one, GTIN_14));
     object.setId(id);
 
     TradeItemDto response = putTradeItem(object);
@@ -170,7 +194,7 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
     mockUserHasRight(ORDERABLES_MANAGE);
     TradeItem stored = mockStoredItem();
 
-    TradeItemDto object = newInstance(generateItem(MANUFACTURER_ONE_NAME, GTIN_14));
+    TradeItemDto object = newInstance(generateItem(one, GTIN_14));
     object.setId(stored.getId());
     object.setClassifications(asList(classification(SYS_1, SYS_1_ID),
         classification(SYS_1, NEW_SYS_1_ID)));
@@ -186,7 +210,7 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
     mockUserHasRight(ORDERABLES_MANAGE);
     TradeItem stored = mockStoredItem();
 
-    TradeItemDto object = newInstance(generateItem(MANUFACTURER_ONE_NAME, GTIN_14));
+    TradeItemDto object = newInstance(generateItem(one, GTIN_14));
     object.setId(stored.getId());
     object.setClassifications(singletonList(classification(SYS_1, " ")));
 
@@ -207,7 +231,7 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
         .given()
         .header(HttpHeaders.AUTHORIZATION, getTokenHeader())
         .contentType(MediaType.APPLICATION_JSON_VALUE)
-        .body(newInstance(generateItem(MANUFACTURER_ONE_NAME, GTIN_14)))
+        .body(newInstance(generateItem(one, GTIN_14)))
         .when()
         .put(RESOURCE_URL)
         .then()
@@ -220,19 +244,165 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
   }
 
   @Test
-  public void shouldRejectCreateIfManufacturerOfTradeItemIsEmpty() {
+  public void shouldCreateTradeItemWithoutManufacturer() {
     mockUserHasRight(ORDERABLES_MANAGE);
 
-    TradeItemDto object = newInstance(new TradeItem("", Collections.emptyList()));
+    TradeItemDto response = putTradeItem(body(GTIN, GTIN_14));
 
-    checkBadRequestBody(object, ERROR_MANUFACTURER_REQUIRED, RESOURCE_URL);
+    assertNull(response.getManufacturer());
+    assertNull(response.getManufacturerOfTradeItem());
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldLinkManufacturerById() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+
+    TradeItemDto response = putTradeItem(
+        body(MANUFACTURER, body("id", two.getId()), GTIN, GTIN_14));
+
+    assertEquals(new TradeItemManufacturerDto(two.getId(), "TWO", MANUFACTURER_TWO_NAME),
+        response.getManufacturer());
+    assertEquals(MANUFACTURER_TWO_NAME, response.getManufacturerOfTradeItem());
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldLinkManufacturerByCode() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+    when(manufacturerRepository.findByCodeIgnoreCase("two")).thenReturn(Optional.of(two));
+
+    TradeItemDto response = putTradeItem(body(MANUFACTURER, body("id", null, "code", "two")));
+
+    assertEquals(two.getId(), response.getManufacturer().getId());
+    assertEquals(MANUFACTURER_TWO_NAME, response.getManufacturerOfTradeItem());
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldLinkManufacturerByNameForOldClients() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+    when(manufacturerRepository.findByTrimmedName("  ONE ")).thenReturn(Optional.of(one));
+
+    TradeItemDto response = putTradeItem(body(MANUFACTURER_OF_TRADE_ITEM, "  ONE "));
+
+    assertEquals(one.getId(), response.getManufacturer().getId());
+    assertEquals(MANUFACTURER_ONE_NAME, response.getManufacturerOfTradeItem());
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldResolveTextWhenManufacturerKeyAbsent() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+    TradeItem stored = mockStoredItem(two);
+
+    TradeItemDto response = putTradeItem(
+        body("id", stored.getId(), MANUFACTURER_OF_TRADE_ITEM, MANUFACTURER_ONE_NAME));
+
+    assertEquals(one.getId(), response.getManufacturer().getId());
+    assertEquals(MANUFACTURER_ONE_NAME, response.getManufacturerOfTradeItem());
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldRejectUnregisteredManufacturerName() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+
+    checkBadRequestBody(body(MANUFACTURER_OF_TRADE_ITEM, "Unknown Co"),
+        ERROR_MANUFACTURER_NAME_NOT_REGISTERED, RESOURCE_URL);
+
+    verify(tradeItemRepository, never()).save(any(TradeItem.class));
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldRejectInactiveManufacturer() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+
+    checkBadRequestBody(body(MANUFACTURER, body("id", inactive.getId())),
+        ERROR_MANUFACTURER_INACTIVE, RESOURCE_URL);
+
+    verify(tradeItemRepository, never()).save(any(TradeItem.class));
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldKeepInactiveCurrentManufacturerOnUpdate() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+    TradeItem stored = mockStoredItem(inactive);
+
+    TradeItemDto response = putTradeItem(
+        body("id", stored.getId(), MANUFACTURER, body("id", inactive.getId())));
+
+    assertEquals(inactive.getId(), response.getManufacturer().getId());
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldClearManufacturerWhenNeitherGiven() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+    TradeItem stored = mockStoredItem(one);
+
+    TradeItemDto response = putTradeItem(body("id", stored.getId(), GTIN, GTIN_14));
+
+    assertNull(response.getManufacturer());
+    assertNull(response.getManufacturerOfTradeItem());
+    assertNull(stored.getManufacturer());
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldClearManufacturerWhenExplicitlyNull() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+    TradeItem stored = mockStoredItem(one);
+
+    TradeItemDto response = putTradeItem(body("id", stored.getId(), MANUFACTURER, null,
+        MANUFACTURER_OF_TRADE_ITEM, MANUFACTURER_ONE_NAME));
+
+    assertNull(response.getManufacturer());
+    assertNull(response.getManufacturerOfTradeItem());
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldRoundTripGetBody() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+    TradeItem stored = mockStoredItem(one);
+
+    TradeItemDto response = putTradeItem(newInstance(stored));
+
+    assertEquals(one.getId(), response.getManufacturer().getId());
+    assertEquals(MANUFACTURER_ONE_NAME, response.getManufacturerOfTradeItem());
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldRejectManufacturerWithoutIdOrCode() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+
+    checkBadRequestBody(body(MANUFACTURER, body(), MANUFACTURER_OF_TRADE_ITEM,
+        MANUFACTURER_ONE_NAME), ERROR_MANUFACTURER_ID_OR_CODE_REQUIRED, RESOURCE_URL);
+
+    verify(tradeItemRepository, never()).save(any(TradeItem.class));
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldRejectManufacturerWithBlankCode() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+
+    checkBadRequestBody(body(MANUFACTURER, body("code", " ")),
+        ERROR_MANUFACTURER_ID_OR_CODE_REQUIRED, RESOURCE_URL);
+
+    verify(tradeItemRepository, never()).save(any(TradeItem.class));
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
   @Test
   public void shouldRetrieveAllTradeItems() {
 
-    List<TradeItem> items = asList(generateItem(MANUFACTURER_ONE_NAME, GTIN_ONE),
-        generateItem(MANUFACTURER_TWO_NAME, GTIN_TWO));
+    List<TradeItem> items = asList(generateItem(one, GTIN_ONE),
+        generateItem(two, GTIN_TWO));
 
     when(tradeItemRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(items));
 
@@ -255,8 +425,8 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
   @Test
   public void shouldRetrieveTradeItemsByIds() {
 
-    List<TradeItem> items = asList(generateItem(MANUFACTURER_ONE_NAME, GTIN_ONE),
-        generateItem(MANUFACTURER_TWO_NAME, GTIN_TWO));
+    List<TradeItem> items = asList(generateItem(one, GTIN_ONE),
+        generateItem(two, GTIN_TWO));
 
     when(tradeItemRepository.findAllById(any())).thenReturn(items);
 
@@ -280,10 +450,10 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
   @Test
   public void shouldRetrieveTradeItemsByPartialMatch() {
 
-    List<TradeItem> items = asList(generateItem(MANUFACTURER_ONE_NAME, GTIN_ONE),
-        generateItem(MANUFACTURER_TWO_NAME, GTIN_TWO));
+    List<TradeItem> items = asList(generateItem(one, GTIN_ONE),
+        generateItem(two, GTIN_TWO));
 
-    when(tradeItemRepository.findByClassificationIdLike(CID)).thenReturn(items);
+    when(tradeItemRepository.search(CID, false, Collections.emptySet())).thenReturn(items);
 
     PageDto response = restAssured
         .given()
@@ -305,10 +475,10 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
   @Test
   public void shouldRetrieveTradeItemsByFullMatch() {
 
-    List<TradeItem> items = asList(generateItem(MANUFACTURER_ONE_NAME, GTIN_ONE),
-        generateItem(MANUFACTURER_TWO_NAME, GTIN_TWO));
+    List<TradeItem> items = asList(generateItem(one, GTIN_ONE),
+        generateItem(two, GTIN_TWO));
 
-    when(tradeItemRepository.findByClassificationId(CID)).thenReturn(items);
+    when(tradeItemRepository.search(CID, true, Collections.emptySet())).thenReturn(items);
 
     PageDto response = restAssured
         .given()
@@ -328,8 +498,29 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
   }
 
   @Test
+  public void shouldSearchTradeItemsByManufacturerId() {
+    List<TradeItem> items = asList(generateItem(one, GTIN_ONE), generateItem(two, GTIN_TWO));
+    when(tradeItemRepository.search(isNull(), eq(false),
+        eq(Sets.newHashSet(one.getId(), two.getId())))).thenReturn(items);
+
+    PageDto response = restAssured
+        .given()
+        .header(HttpHeaders.AUTHORIZATION, getTokenHeader())
+        .queryParam("manufacturerId", one.getId())
+        .queryParam("manufacturerId", two.getId())
+        .when()
+        .get(RESOURCE_URL)
+        .then()
+        .statusCode(200)
+        .extract().as(PageDto.class);
+
+    checkIfEquals(response, newInstance(items));
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
   public void shouldRetrieveTradeItemByGtin() {
-    TradeItem item = generateItem(MANUFACTURER_ONE_NAME, GTIN_14);
+    TradeItem item = generateItem(one, GTIN_14);
 
     when(tradeItemRepository.findByGtin(GTIN_14)).thenReturn(Optional.of(item));
 
@@ -351,7 +542,7 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
 
   @Test
   public void shouldRetrieveTradeItemByGtinInShorterStructure() {
-    TradeItem item = generateItem(MANUFACTURER_ONE_NAME, GTIN_13);
+    TradeItem item = generateItem(one, GTIN_13);
 
     when(tradeItemRepository.findByGtin(PADDED_GTIN_13)).thenReturn(Optional.of(item));
 
@@ -409,7 +600,7 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
   public void shouldRejectCreateIfGtinHasInvalidCheckDigit() {
     mockUserHasRight(ORDERABLES_MANAGE);
 
-    TradeItemDto object = newInstance(generateItem(MANUFACTURER_ONE_NAME, GTIN_14));
+    TradeItemDto object = newInstance(generateItem(one, GTIN_14));
     object.setGtin("05890123456787");
 
     checkBadRequestBody(object, ERROR_GTIN_INVALID_CHECK_DIGIT, RESOURCE_URL);
@@ -419,7 +610,7 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
   public void shouldRejectCreateIfGtinHasInvalidLength() {
     mockUserHasRight(ORDERABLES_MANAGE);
 
-    TradeItemDto object = newInstance(generateItem(MANUFACTURER_ONE_NAME, GTIN_14));
+    TradeItemDto object = newInstance(generateItem(one, GTIN_14));
     object.setGtin("963850740");
 
     checkBadRequestBody(object, ERROR_GTIN_INVALID_LENGTH, RESOURCE_URL);
@@ -429,7 +620,7 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
   public void shouldStoreGtinPaddedToFourteenDigits() {
     mockUserHasRight(ORDERABLES_MANAGE);
 
-    TradeItemDto object = newInstance(generateItem(MANUFACTURER_ONE_NAME, GTIN_14));
+    TradeItemDto object = newInstance(generateItem(one, GTIN_14));
     object.setGtin(GTIN_13);
 
     TradeItemDto response = restAssured
@@ -455,7 +646,7 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
     restAssured
         .given()
         .header(HttpHeaders.AUTHORIZATION, getTokenHeader())
-        .body(generateItem("name", null))
+        .body(generateItem(one, null))
         .contentType(MediaType.APPLICATION_JSON_VALUE)
         .when()
         .put(RESOURCE_URL)
@@ -506,7 +697,7 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
         .when(rightService)
         .checkAdminRight(RightName.ORDERABLES_MANAGE);
     given(tradeItemRepository.findById(any(UUID.class))).willReturn(
-        Optional.of(generateItem("abc", null)));
+        Optional.of(generateItem(one, null)));
 
     AuditLogHelper.ok(restAssured, getTokenHeader(), RESOURCE_URL);
 
@@ -514,7 +705,11 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
   }
 
   private TradeItem mockStoredItem() {
-    TradeItem stored = generateItem(MANUFACTURER_ONE_NAME, GTIN_14);
+    return mockStoredItem(one);
+  }
+
+  private TradeItem mockStoredItem(Manufacturer manufacturer) {
+    TradeItem stored = generateItem(manufacturer, GTIN_14);
     stored.setId(UUID.randomUUID());
     when(tradeItemRepository.findById(stored.getId())).thenReturn(Optional.of(stored));
     return stored;
@@ -540,7 +735,15 @@ public class TradeItemControllerIntegrationTest extends BaseWebIntegrationTest {
     return classification;
   }
 
-  private TradeItem generateItem(String manufacturer, String gtin) {
+  private Map<String, Object> body(Object... keysAndValues) {
+    Map<String, Object> body = new LinkedHashMap<>();
+    for (int i = 0; i < keysAndValues.length; i += 2) {
+      body.put((String) keysAndValues[i], keysAndValues[i + 1]);
+    }
+    return body;
+  }
+
+  private TradeItem generateItem(Manufacturer manufacturer, String gtin) {
     TradeItem tradeItem = new TradeItem(manufacturer, new ArrayList<>());
     tradeItem.assignCommodityType(SYS_1, SYS_1_ID);
     tradeItem.assignCommodityType(SYS_2, SYS_2_ID);
