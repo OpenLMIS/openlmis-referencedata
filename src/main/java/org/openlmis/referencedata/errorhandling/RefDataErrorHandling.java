@@ -26,6 +26,7 @@ import org.openlmis.referencedata.exception.UnauthorizedException;
 import org.openlmis.referencedata.exception.ValidationMessageException;
 import org.openlmis.referencedata.util.LocalizedMessage;
 import org.openlmis.referencedata.util.Message;
+import org.openlmis.referencedata.util.messagekeys.CommodityTypeMessageKeys;
 import org.openlmis.referencedata.util.messagekeys.FacilityMessageKeys;
 import org.openlmis.referencedata.util.messagekeys.FacilityTypeApprovedProductMessageKeys;
 import org.openlmis.referencedata.util.messagekeys.FacilityTypeMessageKeys;
@@ -78,6 +79,8 @@ public class RefDataErrorHandling extends BaseHandler {
     CONSTRAINT_MAP.put("unq_role_name", RoleMessageKeys.ERROR_MUST_HAVE_A_UNIQUE_NAME);
     CONSTRAINT_MAP.put("unq_ftap", FacilityTypeApprovedProductMessageKeys.ERROR_DUPLICATED);
     CONSTRAINT_MAP.put("unq_lotcode_tradeitemid", LotMessageKeys.ERROR_LOT_CODE_MUST_BE_UNIQUE);
+    CONSTRAINT_MAP.put("commodity_types_classificationsystem_classificationid_key",
+        CommodityTypeMessageKeys.ERROR_CLASSIFICATION_DUPLICATED);
     CONSTRAINT_MAP.put("unq_manufacturer_code", ManufacturerMessageKeys.ERROR_CODE_DUPLICATED);
     CONSTRAINT_MAP.put("unq_manufacturer_name", ManufacturerMessageKeys.ERROR_NAME_DUPLICATED);
 

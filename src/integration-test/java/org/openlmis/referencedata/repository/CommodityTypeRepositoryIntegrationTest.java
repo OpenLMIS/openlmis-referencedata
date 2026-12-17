@@ -17,6 +17,7 @@ package org.openlmis.referencedata.repository;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.empty;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.UUID;
 import javax.persistence.EntityManager;
 import org.hibernate.Hibernate;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.Test;
 import org.openlmis.referencedata.domain.CommodityType;
 import org.openlmis.referencedata.exception.ValidationMessageException;
@@ -99,6 +101,21 @@ public class CommodityTypeRepositoryIntegrationTest extends
     assertEquals(child, grandChild2.getParent());
     assertThat(grandChild1.getChildren(), empty());
     assertThat(grandChild2.getChildren(), empty());
+  }
+
+  @Test
+  public void shouldNotAllowDuplicatedClassification() {
+    CommodityTypeDataBuilder builder = new CommodityTypeDataBuilder()
+        .withClassificationSystem(CLASSIFICATION_SYSTEM)
+        .withClassificationId(CLASSIFICATION_ID);
+    repository.save(builder.buildAsNew());
+    repository.save(builder.buildAsNew());
+
+    // RefDataErrorHandling finds the error message by this constraint name
+    assertThatThrownBy(() -> entityManager.flush())
+        .hasCauseInstanceOf(ConstraintViolationException.class)
+        .satisfies(ex -> assertEquals("commodity_types_classificationsystem_classificationid_key",
+            ((ConstraintViolationException) ex.getCause()).getConstraintName()));
   }
 
   @Test

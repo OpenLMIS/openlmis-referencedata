@@ -27,6 +27,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Matchers.any;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.openlmis.referencedata.domain.CommodityType.newInstance;
@@ -36,6 +37,7 @@ import static org.openlmis.referencedata.util.messagekeys.CommodityTypeMessageKe
 import static org.openlmis.referencedata.util.messagekeys.CommodityTypeMessageKeys.ERROR_INVALID_SORTING_COLUMN;
 import static org.openlmis.referencedata.util.messagekeys.CommodityTypeMessageKeys.ERROR_NAME_REQUIRED;
 import static org.openlmis.referencedata.util.messagekeys.CommodityTypeMessageKeys.ERROR_NOT_FOUND_WITH_ID;
+import static org.openlmis.referencedata.util.messagekeys.CommodityTypeMessageKeys.ERROR_PARENT_IS_SELF;
 
 import guru.nidi.ramltester.junit.RamlMatchers;
 import java.util.ArrayList;
@@ -198,6 +200,31 @@ public class CommodityTypeControllerIntegrationTest extends BaseWebIntegrationTe
 
     assertEquals(commodityType, response);
     assertEquals(commodityType.getId(), response.getId());
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldRejectUpdateCommodityTypeIfItIsItsOwnParent() {
+    mockUserHasRight(ORDERABLES_MANAGE);
+    commodityType = new CommodityTypeDto(NAME, CLASSIFICATION_SYS, CLASSIFICATION_SYS_ID,
+        generateParent(commodityTypeId));
+    commodityType.setId(commodityTypeId);
+
+    given(commodityTypeRepository.findById(commodityTypeId))
+        .willReturn(Optional.of(newInstance(generateParent(commodityTypeId))));
+
+    restAssured
+        .given()
+        .header(HttpHeaders.AUTHORIZATION, getTokenHeader())
+        .contentType(MediaType.APPLICATION_JSON_VALUE)
+        .body(commodityType)
+        .when()
+        .put(RESOURCE_URL)
+        .then()
+        .statusCode(400)
+        .body(MESSAGE_KEY, is(ERROR_PARENT_IS_SELF));
+
+    verify(commodityTypeRepository, never()).save(any(CommodityType.class));
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 

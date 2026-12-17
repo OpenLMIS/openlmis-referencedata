@@ -76,15 +76,22 @@ public final class CommodityType extends BaseEntity {
 
   /**
    * Validates and assigns a parent to this commodity type.
-   * No cycles in the hierarchy are allowed.
+   * No cycles in the hierarchy are allowed, so it can't be this commodity type or its descendant.
    *
    * @param parent the parent to assign
    */
   public void assignParent(CommodityType parent) {
+    validateIsNotSelf(parent);
     validateIsNotDescendant(parent);
 
     this.parent = parent;
     parent.children.add(this);
+  }
+
+  private void validateIsNotSelf(CommodityType commodityType) {
+    if (id != null && id.equals(commodityType.getId())) {
+      throw new ValidationMessageException(CommodityTypeMessageKeys.ERROR_PARENT_IS_SELF);
+    }
   }
 
   private void validateIsNotDescendant(CommodityType commodityType) {
