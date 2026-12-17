@@ -315,6 +315,8 @@ public class CommodityTypeControllerIntegrationTest extends BaseWebIntegrationTe
         .get(RESOURCE_URL)
         .then()
         .statusCode(401);
+
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
   @Test
