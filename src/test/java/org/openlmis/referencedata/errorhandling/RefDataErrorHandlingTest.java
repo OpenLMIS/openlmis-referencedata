@@ -36,6 +36,7 @@ import org.openlmis.referencedata.exception.ValidationMessageException;
 import org.openlmis.referencedata.i18n.MessageService;
 import org.openlmis.referencedata.util.LocalizedMessage;
 import org.openlmis.referencedata.util.Message;
+import org.openlmis.referencedata.util.messagekeys.CommodityTypeMessageKeys;
 import org.openlmis.referencedata.util.messagekeys.OrderableMessageKeys;
 import org.openlmis.referencedata.util.messagekeys.ProgramMessageKeys;
 import org.springframework.context.MessageSource;
@@ -94,6 +95,22 @@ public class RefDataErrorHandlingTest {
 
     // then
     assertMessage(message, ProgramMessageKeys.ERROR_CODE_DUPLICATED);
+  }
+
+  @Test
+  public void shouldHandleDuplicatedCommodityTypeClassification() {
+    // given
+    ConstraintViolationException constraintViolation = new ConstraintViolationException(
+        null, null, "commodity_types_classificationsystem_classificationid_key");
+    DataIntegrityViolationException exp = new DataIntegrityViolationException(
+        null, constraintViolation);
+
+    // when
+    mockMessage(CommodityTypeMessageKeys.ERROR_CLASSIFICATION_DUPLICATED);
+    LocalizedMessage message = errorHandler.handleDataIntegrityViolation(exp);
+
+    // then
+    assertMessage(message, CommodityTypeMessageKeys.ERROR_CLASSIFICATION_DUPLICATED);
   }
 
   @Test

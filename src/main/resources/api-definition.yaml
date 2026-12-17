@@ -989,8 +989,36 @@ resourceTypes:
                     application/json:
                       schema: localizedErrorResponse
       get:
-          is: [ secured, paginated ]
-          description: Retrieve commodity types.
+          is: [ secured, paginated, sorted ]
+          description: >
+              Finds commodity types matching every given parameter, ordered by name ignoring case
+              unless sort is given. Can be sorted by name, classificationSystem, classificationId
+              and parent.name.
+          queryParameters:
+              name:
+                  displayName: name
+                  description: Any part of the name, ignoring case.
+                  type: string
+                  required: false
+                  repeat: false
+              classificationSystem:
+                  displayName: classificationSystem
+                  description: The whole classification system, ignoring case.
+                  type: string
+                  required: false
+                  repeat: false
+              classificationId:
+                  displayName: classificationId
+                  description: Any part of the classification ID, ignoring case.
+                  type: string
+                  required: false
+                  repeat: false
+              parentId:
+                  displayName: parentId
+                  description: The UUID of the parent; matches its direct children only.
+                  type: string
+                  required: false
+                  repeat: false
           responses:
               "200":
                   headers:
@@ -998,7 +1026,44 @@ resourceTypes:
                   body:
                     application/json:
                       schema: commodityTypePage
+              "400":
+                  body:
+                    application/json:
+                      schema: localizedErrorResponse
+              "401":
+                  headers:
+                    Keep-Alive:
+                  body:
+                    application/json:
 
+      /{id}:
+          uriParameters:
+              id:
+                  displayName: id
+                  type: string
+                  required: true
+                  repeat: false
+          get:
+              is: [ secured ]
+              description: Gets a commodity type.
+              responses:
+                  "200":
+                      headers:
+                        Keep-Alive:
+                      body:
+                        application/json:
+                          schema: commodityType
+                  401:
+                      headers:
+                        Keep-Alive:
+                      body:
+                        application/json:
+                  "404":
+                      headers:
+                        Keep-Alive:
+                      body:
+                        application/json:
+                          schema: localizedErrorResponse
       /{id}/tradeItems:
           uriParameters:
               id:

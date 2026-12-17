@@ -18,6 +18,7 @@ package org.openlmis.referencedata.repository;
 import java.util.Optional;
 import java.util.UUID;
 import org.openlmis.referencedata.domain.CommodityType;
+import org.openlmis.referencedata.repository.custom.CommodityTypeRepositoryCustom;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
@@ -25,6 +26,7 @@ import org.springframework.data.repository.PagingAndSortingRepository;
 
 public interface CommodityTypeRepository
     extends PagingAndSortingRepository<CommodityType, UUID>,
+    CommodityTypeRepositoryCustom,
     BaseAuditableRepository<CommodityType, UUID> {
 
   Optional<CommodityType> findByClassificationIdAndClassificationSystem(

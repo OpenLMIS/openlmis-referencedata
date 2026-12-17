@@ -17,10 +17,13 @@ package org.openlmis.referencedata.domain;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.openlmis.referencedata.util.messagekeys.CommodityTypeMessageKeys.ERROR_PARENT_IS_SELF;
 
 import java.util.ArrayList;
+import java.util.UUID;
 import org.junit.Test;
 import org.openlmis.referencedata.exception.ValidationMessageException;
 
@@ -75,6 +78,18 @@ public class CommodityTypeTest {
   public void shouldNotAcceptNonDirectDescendantsAsParent() {
     setUpHierarchy();
     ibuprofen.assignParent(grandChild1);
+  }
+
+  @Test
+  public void shouldNotAcceptItselfAsParent() {
+    CommodityType commodityType = generateCommodityType("self");
+    commodityType.setId(UUID.randomUUID());
+    CommodityType sameCommodityType = generateCommodityType("renamed");
+    sameCommodityType.setId(commodityType.getId());
+
+    assertThatThrownBy(() -> commodityType.assignParent(sameCommodityType))
+        .isInstanceOf(ValidationMessageException.class)
+        .hasMessageContaining(ERROR_PARENT_IS_SELF);
   }
 
   private void setUpHierarchy() {
