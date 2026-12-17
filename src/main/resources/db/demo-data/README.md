@@ -478,6 +478,18 @@ Defined in
   * users:
     * divo1
          * EPI, SN-CUAMBA-DIST/Cuamba district approval point
+17. Transfer Clerk (created by a migration, not by demo data)
+  * rights:
+    * Transfers View
+    * Transfers Request
+    * Transfers Send
+    * Transfers Receive
+  * users:
+    * administrator
+         * WH01/Ntcheu District Warehouse
+         * WH02/Balaka District Warehouse
+         * HC01/Comfort Health Clinic
+         * DH01/Balaka District Hospital
 
 
 Passwords for these user accounts come from the
