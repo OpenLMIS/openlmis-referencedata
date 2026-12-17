@@ -46,6 +46,16 @@ public class CommodityTypeDataBuilder {
     return commodityType;
   }
 
+  public CommodityTypeDataBuilder withName(String name) {
+    this.name = name;
+    return this;
+  }
+
+  public CommodityTypeDataBuilder withParent(CommodityType parent) {
+    this.parent = parent;
+    return this;
+  }
+
   public CommodityTypeDataBuilder withClassificationSystem(String classificationSystem) {
     this.classificationSystem = classificationSystem;
     return this;

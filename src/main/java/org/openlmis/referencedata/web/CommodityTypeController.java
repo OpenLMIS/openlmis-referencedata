@@ -28,6 +28,7 @@ import org.openlmis.referencedata.exception.NotFoundException;
 import org.openlmis.referencedata.exception.ValidationMessageException;
 import org.openlmis.referencedata.repository.CommodityTypeRepository;
 import org.openlmis.referencedata.repository.TradeItemRepository;
+import org.openlmis.referencedata.service.CommodityTypeSearchParams;
 import org.openlmis.referencedata.util.Message;
 import org.openlmis.referencedata.util.Pagination;
 import org.openlmis.referencedata.util.messagekeys.CommodityTypeMessageKeys;
@@ -174,15 +175,27 @@ public class CommodityTypeController extends BaseController {
   }
 
   /**
-   * Retrieves all Commodity types.
+   * Gets the commodity type with the given id.
    */
-  @Transactional
+  @Transactional(readOnly = true)
+  @RequestMapping(value = RESOURCE_PATH + "/{id}", method = RequestMethod.GET)
+  public CommodityTypeDto getCommodityType(@PathVariable("id") UUID id) {
+    return repository.findById(id)
+        .map(CommodityTypeDto::newInstance)
+        .orElseThrow(() -> new NotFoundException(
+            new Message(CommodityTypeMessageKeys.ERROR_NOT_FOUND_WITH_ID, id)));
+  }
+
+  /**
+   * Finds commodity types matching the parameters, ordered by name unless the pageable has a sort.
+   */
+  @Transactional(readOnly = true)
   @RequestMapping(value = RESOURCE_PATH, method = RequestMethod.GET)
-  public Page<CommodityTypeDto> retrieveAll(Pageable pageable) {
-
-    Iterable<CommodityType> result = repository.findAll();
-
-    return Pagination.getPage(CommodityTypeDto.newInstance(result), pageable);
+  public Page<CommodityTypeDto> searchCommodityTypes(CommodityTypeSearchParams params,
+      Pageable pageable) {
+    Page<CommodityType> page = repository.search(params, pageable);
+    return Pagination.getPage(
+        CommodityTypeDto.newInstance(page.getContent()), pageable, page.getTotalElements());
   }
 
   /**

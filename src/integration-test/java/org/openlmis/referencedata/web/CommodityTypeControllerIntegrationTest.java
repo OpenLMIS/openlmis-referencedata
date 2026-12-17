@@ -33,7 +33,9 @@ import static org.openlmis.referencedata.domain.CommodityType.newInstance;
 import static org.openlmis.referencedata.domain.RightName.ORDERABLES_MANAGE;
 import static org.openlmis.referencedata.util.messagekeys.CommodityTypeMessageKeys.ERROR_CLASSIFICATION_ID_REQUIRED;
 import static org.openlmis.referencedata.util.messagekeys.CommodityTypeMessageKeys.ERROR_CLASSIFICATION_SYSTEM_REQUIRED;
+import static org.openlmis.referencedata.util.messagekeys.CommodityTypeMessageKeys.ERROR_INVALID_SORTING_COLUMN;
 import static org.openlmis.referencedata.util.messagekeys.CommodityTypeMessageKeys.ERROR_NAME_REQUIRED;
+import static org.openlmis.referencedata.util.messagekeys.CommodityTypeMessageKeys.ERROR_NOT_FOUND_WITH_ID;
 
 import guru.nidi.ramltester.junit.RamlMatchers;
 import java.util.ArrayList;
@@ -54,12 +56,18 @@ import org.openlmis.referencedata.domain.RightName;
 import org.openlmis.referencedata.domain.TradeItem;
 import org.openlmis.referencedata.dto.CommodityTypeDto;
 import org.openlmis.referencedata.exception.UnauthorizedException;
+import org.openlmis.referencedata.exception.ValidationMessageException;
+import org.openlmis.referencedata.service.CommodityTypeSearchParams;
 import org.openlmis.referencedata.service.PageDto;
 import org.openlmis.referencedata.testbuilder.OrderableDataBuilder;
 import org.openlmis.referencedata.util.LocalizedMessage;
 import org.openlmis.referencedata.util.Message;
+import org.openlmis.referencedata.util.Pagination;
 import org.openlmis.referencedata.util.messagekeys.CommodityTypeMessageKeys;
 import org.openlmis.referencedata.utils.AuditLogHelper;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 
@@ -211,29 +219,128 @@ public class CommodityTypeControllerIntegrationTest extends BaseWebIntegrationTe
   }
 
   @Test
-  public void shouldRetrieveCommodityTypes() {
-
-    CommodityTypeDto commodityType2 = new CommodityTypeDto("name2", "csys2", "csysid2", null);
-
+  public void shouldSearchCommodityTypes() {
+    UUID parentId = UUID.randomUUID();
     List<CommodityType> commodityTypes = Arrays.asList(
-        CommodityType.newInstance(commodityType),
-        CommodityType.newInstance(commodityType2));
-
-    when(commodityTypeRepository.findAll()).thenReturn(commodityTypes);
+        newInstance(commodityType),
+        newInstance(new CommodityTypeDto("name2", "csys2", "csysid2", null)));
+    when(commodityTypeRepository.search(
+        any(CommodityTypeSearchParams.class), any(Pageable.class)))
+        .thenReturn(Pagination.getPage(commodityTypes, PageRequest.of(1, 2), 12));
 
     PageDto response = restAssured
         .given()
         .header(HttpHeaders.AUTHORIZATION, getTokenHeader())
-        .contentType(MediaType.APPLICATION_JSON_VALUE)
+        .queryParam("name", NAME)
+        .queryParam("classificationSystem", CLASSIFICATION_SYS)
+        .queryParam("classificationId", CLASSIFICATION_SYS_ID)
+        .queryParam("parentId", parentId)
+        .queryParam("page", 1)
+        .queryParam("size", 2)
+        .queryParam("sort", "parent.name,desc")
         .when()
         .get(RESOURCE_URL)
         .then()
         .statusCode(200)
         .extract().as(PageDto.class);
 
-    List<CommodityTypeDto> expected = CommodityTypeDto.newInstance(commodityTypes);
+    checkIfEquals(response, CommodityTypeDto.newInstance(commodityTypes));
+    assertEquals(12, response.getTotalElements());
+    assertEquals(1, response.getNumber());
 
-    checkIfEquals(response, expected);
+    ArgumentCaptor<CommodityTypeSearchParams> params =
+        ArgumentCaptor.forClass(CommodityTypeSearchParams.class);
+    ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+    verify(commodityTypeRepository).search(params.capture(), pageable.capture());
+    assertEquals(NAME, params.getValue().getName());
+    assertEquals(CLASSIFICATION_SYS, params.getValue().getClassificationSystem());
+    assertEquals(CLASSIFICATION_SYS_ID, params.getValue().getClassificationId());
+    assertEquals(parentId, params.getValue().getParentId());
+    assertEquals(PageRequest.of(1, 2, Sort.by(Sort.Direction.DESC, "parent.name")),
+        pageable.getValue());
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldReturnBadRequestForInvalidSortProperty() {
+    when(commodityTypeRepository.search(
+        any(CommodityTypeSearchParams.class), any(Pageable.class)))
+        .thenThrow(new ValidationMessageException(ERROR_INVALID_SORTING_COLUMN, "children"));
+
+    restAssured
+        .given()
+        .header(HttpHeaders.AUTHORIZATION, getTokenHeader())
+        .queryParam("sort", "children")
+        .when()
+        .get(RESOURCE_URL)
+        .then()
+        .statusCode(400)
+        .body(MESSAGE_KEY, is(ERROR_INVALID_SORTING_COLUMN));
+
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void searchShouldReturnUnauthorizedWithoutAuthorization() {
+    restAssured
+        .given()
+        .when()
+        .get(RESOURCE_URL)
+        .then()
+        .statusCode(401);
+  }
+
+  @Test
+  public void shouldGetCommodityTypeWithParent() {
+    CommodityTypeDto parent = generateParent(UUID.randomUUID());
+    commodityType = new CommodityTypeDto(NAME, CLASSIFICATION_SYS, CLASSIFICATION_SYS_ID, parent);
+    commodityType.setId(commodityTypeId);
+    given(commodityTypeRepository.findById(commodityTypeId))
+        .willReturn(Optional.of(newInstance(commodityType)));
+
+    CommodityTypeDto response = restAssured
+        .given()
+        .header(HttpHeaders.AUTHORIZATION, getTokenHeader())
+        .pathParam("id", commodityTypeId)
+        .when()
+        .get(ID_URL)
+        .then()
+        .statusCode(200)
+        .extract().as(CommodityTypeDto.class);
+
+    assertEquals(commodityType, response);
+    assertEquals(commodityTypeId, response.getId());
+    assertEquals(parent.getId(), response.getParent().getId());
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void shouldReturnNotFoundIfCommodityTypeDoesNotExist() {
+    given(commodityTypeRepository.findById(commodityTypeId)).willReturn(Optional.empty());
+
+    restAssured
+        .given()
+        .header(HttpHeaders.AUTHORIZATION, getTokenHeader())
+        .pathParam("id", commodityTypeId)
+        .when()
+        .get(ID_URL)
+        .then()
+        .statusCode(404)
+        .body(MESSAGE_KEY, is(ERROR_NOT_FOUND_WITH_ID));
+
+    assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
+  }
+
+  @Test
+  public void getShouldReturnUnauthorizedWithoutAuthorization() {
+    restAssured
+        .given()
+        .pathParam("id", commodityTypeId)
+        .when()
+        .get(ID_URL)
+        .then()
+        .statusCode(401);
+
     assertThat(RAML_ASSERT_MESSAGE, restAssured.getLastReport(), RamlMatchers.hasNoViolations());
   }
 
