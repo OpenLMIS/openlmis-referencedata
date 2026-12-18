@@ -22,6 +22,7 @@ import static org.junit.Assert.assertNull;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
 import org.hamcrest.MatcherAssert;
 import org.junit.Test;
 import org.springframework.util.LinkedMultiValueMap;
@@ -31,6 +32,7 @@ public class QueryOrderableSearchParamsTest {
   private static final String CODE = "code";
   private static final String NAME = "name";
   private static final String PROGRAM = "program";
+  private static final String COMMODITY_TYPE_ID = "commodityTypeId";
 
   private static final String VALUE = "test";
   private static final String ANOTHER_VALUE = "anotherTest";
@@ -100,6 +102,28 @@ public class QueryOrderableSearchParamsTest {
     programCodes.add(ANOTHER_VALUE);
 
     assertEquals(programCodes, searchParams.getProgramCodes());
+  }
+
+  @Test
+  public void getCommodityTypeIdShouldReturnValuesForKeyCommodityTypeId() {
+    UUID commodityTypeId = UUID.randomUUID();
+    UUID anotherCommodityTypeId = UUID.randomUUID();
+    LinkedMultiValueMap<String, Object> queryMap = new LinkedMultiValueMap<>();
+    queryMap.add(COMMODITY_TYPE_ID, commodityTypeId.toString());
+    queryMap.add(COMMODITY_TYPE_ID, anotherCommodityTypeId.toString());
+    QueryOrderableSearchParams searchParams = new QueryOrderableSearchParams(queryMap);
+
+    MatcherAssert.assertThat(searchParams.getCommodityTypeId(),
+        hasItems(commodityTypeId, anotherCommodityTypeId));
+    MatcherAssert.assertThat(searchParams.getTradeItemId(), hasSize(0));
+  }
+
+  @Test
+  public void getCommodityTypeIdShouldReturnEmptyCollectionIfMapDoesNotContainKey() {
+    QueryOrderableSearchParams searchParams =
+        new QueryOrderableSearchParams(new LinkedMultiValueMap<>());
+
+    MatcherAssert.assertThat(searchParams.getCommodityTypeId(), hasSize(0));
   }
 
   @Test

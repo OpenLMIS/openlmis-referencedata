@@ -74,6 +74,11 @@ public final class OrderableSearchParams
   }
 
   @Override
+  public Set<UUID> getCommodityTypeId() {
+    return emptySet();
+  }
+
+  @Override
   @JsonIgnore
   public Set<String> getProgramCodes() {
     return singleton(programCode);

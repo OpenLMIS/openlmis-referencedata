@@ -213,7 +213,9 @@ public interface OrderableRepository extends
                   + " CAST(oi.orderableversionnumber AS VARCHAR) AS versionNumber"
                   + " FROM referencedata.orderable_identifiers oi"
                   + " WHERE oi.key = :key"
-                  + " AND oi.value IN :values",
+                  + " AND oi.value IN :values"
+                  + " AND oi.orderableversionnumber = (SELECT MAX(o.versionnumber)"
+                  + " FROM referencedata.orderables o WHERE o.id = oi.orderableid)",
           nativeQuery = true
   )
   public List<Map<String, String>> getIdentitiesByIdentifier(

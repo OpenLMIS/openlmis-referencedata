@@ -41,10 +41,11 @@ public class QueryOrderableSearchParams implements OrderableRepositoryCustom.Sea
   private static final String NAME = "name";
   private static final String PROGRAM_CODE = "program";
   private static final String TRADE_ITEM_ID = "tradeItemId";
+  private static final String COMMODITY_TYPE_ID = "commodityTypeId";
   private static final String ID = "id";
 
   private static final List<String> ALL_PARAMETERS = Collections.unmodifiableList(Arrays.asList(
-      ID, EXACT_CODE, CODE, NAME, PROGRAM_CODE, TRADE_ITEM_ID));
+      ID, EXACT_CODE, CODE, NAME, PROGRAM_CODE, TRADE_ITEM_ID, COMMODITY_TYPE_ID));
 
   private final SearchParams queryParams;
 
@@ -121,6 +122,11 @@ public class QueryOrderableSearchParams implements OrderableRepositoryCustom.Sea
   @Override
   public Set<UUID> getTradeItemId() {
     return queryParams.getUuids(TRADE_ITEM_ID);
+  }
+
+  @Override
+  public Set<UUID> getCommodityTypeId() {
+    return queryParams.getUuids(COMMODITY_TYPE_ID);
   }
 
   /**
