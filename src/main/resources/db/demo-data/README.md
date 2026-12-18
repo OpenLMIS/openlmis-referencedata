@@ -490,6 +490,12 @@ Defined in
          * WH02/Balaka District Warehouse
          * HC01/Comfort Health Clinic
          * DH01/Balaka District Hospital
+  * Transfer Clerk alone is not enough to request or send a transfer in the UI. The user also
+    needs a supervision role with Stock Cards View (for example Stock Viewer) for each program
+    they transfer in, covering their facility: the program list comes from supervision role
+    assignments, and the product list of a request and the Fulfil screen read the facility's
+    stock cards. A role cannot hold fulfillment and supervision rights together, so this is a
+    second role, not a right to add to Transfer Clerk.
 
 
 Passwords for these user accounts come from the
