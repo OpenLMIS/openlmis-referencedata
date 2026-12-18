@@ -103,6 +103,7 @@ public class OrderableRepositoryImpl extends IdentitiesSearchableRepository<Sear
   private static final String ORDERABLE = "orderable";
   private static final String LATEST_ORDERABLE_ALIAS = "latest";
   private static final String TRADE_ITEM = "tradeItem";
+  private static final String COMMODITY_TYPE = "commodityType";
   @PersistenceContext
   private EntityManager entityManager;
   @Autowired
@@ -127,11 +128,21 @@ public class OrderableRepositoryImpl extends IdentitiesSearchableRepository<Sear
 
     Set<UUID> tradeItemId = searchParams.getTradeItemId();
     if (!tradeItemId.isEmpty()) {
-      Set<Pair<UUID, Long>> identitiesByTradeItemId = getIdentitiesByTradeItemId(tradeItemId);
+      identityPairs = narrowIdentities(identityPairs, getIdentitiesByTradeItemId(tradeItemId));
+      if (identityPairs.isEmpty()) {
+        profiler.stop().log();
+        return Pagination.getPage(Collections.emptyList(), pageable, 0);
+      }
+    }
 
-      identityPairs = identityPairs.isEmpty()
-          ? identitiesByTradeItemId
-          : SetUtils.intersection(identitiesByTradeItemId, identityPairs).toSet();
+    Set<UUID> commodityTypeId = searchParams.getCommodityTypeId();
+    if (!commodityTypeId.isEmpty()) {
+      identityPairs = narrowIdentities(identityPairs,
+          getIdentitiesByIdentifier(COMMODITY_TYPE, commodityTypeId));
+      if (identityPairs.isEmpty()) {
+        profiler.stop().log();
+        return Pagination.getPage(Collections.emptyList(), pageable, 0);
+      }
     }
 
     Long total = getTotal(searchParams, identityPairs, identityList, builder, pageable);
@@ -363,23 +374,31 @@ public class OrderableRepositoryImpl extends IdentitiesSearchableRepository<Sear
   }
 
   /**
-   * Returns identity pairs which correspond to supplied trade item ids.
+   * Returns the latest version identity pairs of the orderables with the supplied trade item ids.
    *
    * @param tradeItemId Ids of trade items
    * @return Identity pairs matching supplied trade item ids
    */
   public Set<Pair<UUID, Long>> getIdentitiesByTradeItemId(Set<UUID> tradeItemId) {
-    List<Map<String, String>> tradeItem = orderableRepository.getIdentitiesByIdentifier(
-        TRADE_ITEM,
-        tradeItemId.stream().map(UUID::toString).collect(Collectors.toSet())
+    return getIdentitiesByIdentifier(TRADE_ITEM, tradeItemId);
+  }
+
+  private Set<Pair<UUID, Long>> getIdentitiesByIdentifier(String key, Set<UUID> values) {
+    List<Map<String, String>> identities = orderableRepository.getIdentitiesByIdentifier(
+        key,
+        values.stream().map(UUID::toString).collect(Collectors.toSet())
     );
 
-    Set<Pair<UUID, Long>> result = tradeItem.stream()
+    return identities.stream()
         .filter(item -> item.containsKey(ID) && item.containsKey(VERSION_NUMBER))
         .map(item -> Pair.of(UUID.fromString(item.get(ID)), Long.valueOf(item.get(VERSION_NUMBER))))
         .collect(Collectors.toSet());
+  }
 
-    return result;
+  // An empty current set means no identity filter yet, so the matches become the filter.
+  private Set<Pair<UUID, Long>> narrowIdentities(Set<Pair<UUID, Long>> current,
+      Set<Pair<UUID, Long>> matches) {
+    return current.isEmpty() ? matches : SetUtils.intersection(matches, current).toSet();
   }
 
 }

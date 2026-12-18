@@ -784,6 +784,18 @@ resourceTypes:
                   type: string
                   required: false
                   repeat: true
+              tradeItemId:
+                  displayName: trade item ID
+                  description: Orderables linked to any of the given trade items.
+                  type: string
+                  required: false
+                  repeat: true
+              commodityTypeId:
+                  displayName: commodity type ID
+                  description: Generic orderables linked to any of the given commodity types.
+                  type: string
+                  required: false
+                  repeat: true
           responses:
               "200":
                   headers:

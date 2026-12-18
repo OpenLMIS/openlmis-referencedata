@@ -47,7 +47,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceException;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.apache.commons.lang3.tuple.Pair;
@@ -644,6 +643,66 @@ public class OrderableRepositoryIntegrationTest {
   }
 
   @Test
+  public void shouldFindLatestVersionsOfOrderablesByCommodityTypeId() {
+    UUID commodityTypeId = UUID.randomUUID();
+    UUID otherCommodityTypeId = UUID.randomUUID();
+    final Orderable generic = saveOrderableWithTwoVersions(COMMODITY_TYPE, commodityTypeId);
+    final Orderable otherGeneric =
+        saveOrderableWithTwoVersions(COMMODITY_TYPE, otherCommodityTypeId);
+    saveOrderableWithTwoVersions(TRADE_ITEM, commodityTypeId);
+    saveAndGetOrderable();
+
+    Page<Orderable> actual = repository.search(
+        TestSearchParams.byCommodityTypeId(commodityTypeId), pageable);
+
+    assertThat(actual.getTotalElements(), is(1L));
+    assertThat(actual.getContent().get(0).getVersionIdentity(), is(generic.getVersionIdentity()));
+
+    actual = repository.search(
+        TestSearchParams.byCommodityTypeId(commodityTypeId, otherCommodityTypeId), pageable);
+
+    assertThat(actual.getContent().stream()
+            .map(Versionable::getVersionIdentity)
+            .collect(Collectors.toSet()),
+        is(Sets.newHashSet(generic.getVersionIdentity(), otherGeneric.getVersionIdentity())));
+  }
+
+  @Test
+  public void shouldFindLatestVersionOfOrderableByTradeItemId() {
+    UUID tradeItemId = UUID.randomUUID();
+    Orderable brand = saveOrderableWithTwoVersions(TRADE_ITEM, tradeItemId);
+    saveAndGetOrderable();
+
+    Page<Orderable> actual = repository.search(
+        TestSearchParams.byTradeItemId(tradeItemId), pageable);
+
+    assertThat(actual.getTotalElements(), is(1L));
+    assertThat(actual.getContent().get(0).getVersionIdentity(), is(brand.getVersionIdentity()));
+  }
+
+  @Test
+  public void shouldFindNothingWhenNoOrderableHasGivenCommodityTypeId() {
+    saveAndGetOrderable();
+
+    Page<Orderable> actual = repository.search(
+        TestSearchParams.byCommodityTypeId(UUID.randomUUID()), pageable);
+
+    assertThat(actual.getTotalElements(), is(0L));
+    assertThat(actual.getContent(), hasSize(0));
+  }
+
+  @Test
+  public void shouldFindNothingWhenNoOrderableHasGivenTradeItemId() {
+    saveAndGetOrderable();
+
+    Page<Orderable> actual = repository.search(
+        TestSearchParams.byTradeItemId(UUID.randomUUID()), pageable);
+
+    assertThat(actual.getTotalElements(), is(0L));
+    assertThat(actual.getContent(), hasSize(0));
+  }
+
+  @Test
   public void shouldFindPreviousVersions() {
     Orderable orderable = saveAndGetOrderable();
 
@@ -982,6 +1041,19 @@ public class OrderableRepositoryIntegrationTest {
     return repository.save(orderableNewVersion);
   }
 
+  private Orderable saveOrderableWithTwoVersions(String identifierKey, UUID identifierValue) {
+    OrderableDataBuilder builder = new OrderableDataBuilder()
+        .withProductCode(Code.code(CODE + getNextInstanceNumber()))
+        .withIdentifier(identifierKey, identifierValue.toString())
+        .withFullProductName(NAME);
+
+    Orderable orderable = repository.save(builder.withVersionNumber(1L).buildAsNew());
+
+    Orderable newVersion = builder.withVersionNumber(2L).buildAsNew();
+    newVersion.setId(orderable.getId());
+    return repository.save(newVersion);
+  }
+
   private void checkSingleResultOrderableVersion(List<Orderable> result, Long versionNumber) {
     assertNotNull(result);
     assertEquals(1, result.size());
@@ -991,18 +1063,35 @@ public class OrderableRepositoryIntegrationTest {
 
   @Getter
   @NoArgsConstructor
-  @AllArgsConstructor
   private static final class TestSearchParams implements SearchParams {
 
     private String code;
     private Set<String> exactCodes;
     private String name;
     private Set<String> programCodes;
-    private Set<Pair<UUID, Long>> identityPairs;
+    private Set<Pair<UUID, Long>> identityPairs = Collections.emptySet();
+    private Set<UUID> tradeItemId = Collections.emptySet();
+    private Set<UUID> commodityTypeId = Collections.emptySet();
 
-    @Override
-    public Set<UUID> getTradeItemId() {
-      return Collections.emptySet();
+    TestSearchParams(String code, Set<String> exactCodes, String name, Set<String> programCodes,
+        Set<Pair<UUID, Long>> identityPairs) {
+      this.code = code;
+      this.exactCodes = exactCodes;
+      this.name = name;
+      this.programCodes = programCodes;
+      this.identityPairs = identityPairs;
+    }
+
+    static TestSearchParams byTradeItemId(UUID tradeItemId) {
+      TestSearchParams params = new TestSearchParams();
+      params.tradeItemId = Collections.singleton(tradeItemId);
+      return params;
+    }
+
+    static TestSearchParams byCommodityTypeId(UUID... commodityTypeId) {
+      TestSearchParams params = new TestSearchParams();
+      params.commodityTypeId = Sets.newHashSet(commodityTypeId);
+      return params;
     }
   }
 }
